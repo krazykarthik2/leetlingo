@@ -763,7 +763,11 @@ fun ReelItemFluid(
                             .padding(18.dp)
                     ) {
                         Column {
-                            Text(problem.title, color = theme.textPrimary, style = HelveticaTitle)
+                            Text(
+                                "${problem.id}  •  ${problem.title}",
+                                color = theme.textPrimary,
+                                style = HelveticaTitle
+                            )
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Box(

@@ -175,6 +175,8 @@ fun buildSlidesForConcept(concept: Concept): List<AscendSlide> {
 @Composable
 fun AscendScreen(
     concepts: List<Concept>,
+    superHardMode: Boolean = false,
+    onToggleSuperHard: () -> Unit = {},
     onAbsorbConcept: (Concept) -> Unit
 ) {
     val theme = getAppThemeColors()
@@ -212,11 +214,16 @@ fun AscendScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(AscendGreenLight)
-                        .border(2.dp, AscendGreen, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .background(if (superHardMode) ReflectRed else theme.surfaceHighlight)
+                        .border(2.dp, if (superHardMode) ReflectRedDark else theme.border, RoundedCornerShape(12.dp))
+                        .clickable { onToggleSuperHard() }
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
                 ) {
-                    Text("Random Encounter", color = AscendGreenDark, style = HelveticaSmall)
+                    Text(
+                        text = "superHARD",
+                        color = if (superHardMode) Color.White else theme.textMuted,
+                        style = HelveticaSmall
+                    )
                 }
             }
 

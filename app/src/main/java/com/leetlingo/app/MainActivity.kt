@@ -28,8 +28,11 @@ class MainActivity : ComponentActivity() {
 
             if (!hasCompletedOnboarding) {
                 OnboardingScreen(
-                    onComplete = { _, _, _, _ ->
-                        prefs.edit().putBoolean("has_completed_onboarding", true).apply()
+                    onComplete = { leetCodeUrl, _, _, _ ->
+                        prefs.edit()
+                            .putBoolean("has_completed_onboarding", true)
+                            .putString("leetcode_url", leetCodeUrl)
+                            .apply()
                         hasCompletedOnboarding = true
                     }
                 )

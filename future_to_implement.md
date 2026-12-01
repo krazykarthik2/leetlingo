@@ -57,3 +57,8 @@ Core philosophy: **Serious tone, earned dopamine (effort -> struggle -> breakthr
 - **Dynamic Ascend Algorithm Visualizers**: Per-topic `AscendSlide` engine with interactive `Step Forward` / `Reset` visualizers for Monotonic Stack, Sliding Window, Trie, and Topological Sort.
 - **Single-Purpose 5-Step Attack Gap Flow**: Dedicated screens for Core Mental Model, Signature Invariant, Common Interview Trap, Pattern Check, and Patch Code.
 - **Minimal Geometric Adaptive Launcher Icon** & **12-Problem Demo Content** in `reels.json`.
+- **Ascend `superHARD` Mode**: Replaced `Random Encounter` with a `superHARD` toggle that filters the Reel feed to harder problems.
+- **Clean Headers**: Removed `Diagnostic` label in `ReflectScreen`; replaced `Conquered` text tag in `VaultScreen` with **Conquer** (`EmojiEvents`) + **Done** (`CheckCircle`) icon counters.
+- **Question ID & Silent LeetCode Sync Rule**: Each Reel displays its Question ID (`problem.id`) and silently syncs completed submissions from the user's LeetCode account (`leetcode_url`) via GraphQL—never asking the user which questions they already did.
+- **Social Friends Strip & `InviteFriendsScreen`**: Horizontal friends list sorted by most solved (with weekly solved counts), long-press **Nudge** / **Great** notification actions, and a dedicated **Invite Friends** page showing contacts, `@username`, weekly solved stats, and **Friend Request** vs **Invite** actions.
+- **Reel Polish**: 3-node `Share` icon (no Like button), per-reel visible-only timed reveal, double-tap Reel tab & pull-to-refresh, and conditional mascot hiding when the keyboard is open.

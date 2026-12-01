@@ -149,15 +149,6 @@ fun ReflectScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Reflect", color = ReflectRed, style = HelveticaTitle)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(ReflectRedLight)
-                        .border(2.dp, ReflectRed, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text("Diagnostic", color = ReflectRed, style = HelveticaSmall)
-                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))

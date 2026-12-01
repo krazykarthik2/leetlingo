@@ -51,6 +51,7 @@ fun LeetLingoMainScreen() {
 
     var currentTab by remember { mutableStateOf(AppTab.REEL) }
     var reelRefreshTrigger by remember { mutableIntStateOf(0) }
+    var superHardMode by remember { mutableStateOf(false) }
     val vaultItems = remember { mutableStateListOf<VaultItem>() }
 
     val prefs = remember { context.getSharedPreferences("leetlingo_prefs", android.content.Context.MODE_PRIVATE) }
@@ -61,8 +62,38 @@ fun LeetLingoMainScreen() {
             addAll(prefs.getStringSet("solved_reel_ids", emptySet()) ?: emptySet())
         }
     }
-    val unsolvedReels = remember(reels, solvedReelIds.size) {
-        reels.filterNot { it.id in solvedReelIds }
+    val syncedLeetCodeSlugs = remember { mutableStateListOf<String>() }
+
+    // Silent background sync with LeetCode account (never asks user which questions they did)
+    LaunchedEffect(Unit) {
+        val lcUrl = prefs.getString("leetcode_url", "") ?: ""
+        val username = lcUrl.trimEnd('/').substringAfterLast('/').trim()
+        if (username.isNotBlank()) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    val conn = java.net.URL("https://leetcode.com/graphql").openConnection() as java.net.HttpURLConnection
+                    conn.requestMethod = "POST"
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.doOutput = true
+                    val query = """{"query":"query { recentAcSubmissionList(username: \"$username\", limit: 50) { titleSlug } }"}"""
+                    conn.outputStream.use { it.write(query.toByteArray()) }
+                    val body = conn.inputStream.bufferedReader().readText()
+                    val regex = """"titleSlug":"([^"]+)"""".toRegex()
+                    val slugs = regex.findAll(body).map { it.groupValues[1] }.toList()
+                    if (slugs.isNotEmpty()) {
+                        syncedLeetCodeSlugs.addAll(slugs)
+                    }
+                } catch (_: Exception) { }
+            }
+        }
+    }
+
+    val unsolvedReels = remember(reels, solvedReelIds.size, syncedLeetCodeSlugs.size, superHardMode) {
+        reels.filter { problem ->
+            problem.id !in solvedReelIds &&
+                problem.leetCodeSlug !in syncedLeetCodeSlugs &&
+                (!superHardMode || problem.difficulty.equals("Hard", ignoreCase = true) || problem.difficulty.equals("Medium", ignoreCase = true))
+        }
     }
 
     var streakCount by remember {
@@ -167,6 +198,8 @@ fun LeetLingoMainScreen() {
 
                 AppTab.ASCEND -> AscendScreen(
                     concepts = concepts,
+                    superHardMode = superHardMode,
+                    onToggleSuperHard = { superHardMode = !superHardMode },
                     onAbsorbConcept = {
                         completeDailyAction()
                         currentTab = AppTab.REEL
