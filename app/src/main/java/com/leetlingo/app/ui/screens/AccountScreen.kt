@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
@@ -100,14 +101,14 @@ fun AccountScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            DuoNinjaMascot(
-                mood = "FOCUS",
-                dialogText = "Shadow Warrior. Protect your daily streak to dominate algorithmic interviews."
-            )
+            // Editable Profile Card (Aesthetic Pitch Black, No Mascot)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val prefs = remember { context.getSharedPreferences("leetlingo_prefs", android.content.Context.MODE_PRIVATE) }
+            var profileName by remember { mutableStateOf(prefs.getString("profile_name", "Karthik") ?: "Karthik") }
+            var profileHandle by remember { mutableStateOf(prefs.getString("profile_handle", "karthik@domain.dev") ?: "karthik@domain.dev") }
+            var leetCodeUrl by remember { mutableStateOf(prefs.getString("leetcode_url", "") ?: "") }
+            var showEditProfile by remember { mutableStateOf(false) }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Profile Card (Aesthetic Pitch Black)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -117,8 +118,27 @@ fun AccountScreen(
                     .padding(16.dp)
             ) {
                 Column {
-                    Text("Karthik", color = AccountTextWhite, style = HelveticaTitle)
-                    Text("karthik@domain.dev", color = AccountTextMuted, style = HelveticaBody)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(profileName, color = AccountTextWhite, style = HelveticaTitle)
+                            Text(profileHandle, color = AccountTextMuted, style = HelveticaBody)
+                            if (leetCodeUrl.isNotBlank()) {
+                                Text(leetCodeUrl, color = ReelBlue, style = HelveticaSmall)
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = "Edit Profile",
+                            tint = AccountTextMuted,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clickable { showEditProfile = true }
+                        )
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -166,6 +186,64 @@ fun AccountScreen(
             Text("Friends", color = AccountTextMuted, style = HelveticaSmall)
             Spacer(modifier = Modifier.height(8.dp))
             FriendsHorizontalStrip(onInviteClick = { showInviteScreen = true })
+
+            if (showEditProfile) {
+                var draftName by remember { mutableStateOf(profileName) }
+                var draftHandle by remember { mutableStateOf(profileHandle) }
+                var draftLc by remember { mutableStateOf(leetCodeUrl) }
+
+                androidx.compose.ui.window.Dialog(onDismissRequest = { showEditProfile = false }) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(AccountCardBlack)
+                            .border(1.5.dp, AccountBorderGray, RoundedCornerShape(20.dp))
+                            .padding(20.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Edit Profile", color = AccountTextWhite, style = HelveticaTitle)
+                            OutlinedTextField(
+                                value = draftName,
+                                onValueChange = { draftName = it },
+                                label = { Text("Name", style = HelveticaSmall) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = draftHandle,
+                                onValueChange = { draftHandle = it },
+                                label = { Text("Email / Handle", style = HelveticaSmall) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = draftLc,
+                                onValueChange = { draftLc = it },
+                                label = { Text("LeetCode URL", style = HelveticaSmall) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Duo3DButton(
+                                text = "Save Profile",
+                                buttonColor = AscendGreen,
+                                shadowColor = AscendGreenDark,
+                                onClick = {
+                                    profileName = draftName.trim().ifBlank { "Karthik" }
+                                    profileHandle = draftHandle.trim().ifBlank { "karthik@domain.dev" }
+                                    leetCodeUrl = draftLc.trim()
+                                    prefs.edit()
+                                        .putString("profile_name", profileName)
+                                        .putString("profile_handle", profileHandle)
+                                        .putString("leetcode_url", leetCodeUrl)
+                                        .apply()
+                                    showEditProfile = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         Duo3DButton(

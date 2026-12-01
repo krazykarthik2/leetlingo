@@ -62,3 +62,32 @@ Core philosophy: **Serious tone, earned dopamine (effort -> struggle -> breakthr
 - **Question ID & Silent LeetCode Sync Rule**: Each Reel displays its Question ID (`problem.id`) and silently syncs completed submissions from the user's LeetCode account (`leetcode_url`) via GraphQL—never asking the user which questions they already did.
 - **Social Friends Strip & `InviteFriendsScreen`**: Horizontal friends list sorted by most solved (with weekly solved counts), long-press **Nudge** / **Great** notification actions, and a dedicated **Invite Friends** page showing contacts, `@username`, weekly solved stats, and **Friend Request** vs **Invite** actions.
 - **Reel Polish**: 3-node `Share` icon (no Like button), per-reel visible-only timed reveal, double-tap Reel tab & pull-to-refresh, and conditional mascot hiding when the keyboard is open.
+- **Android Back Navigation (`BackHandler`)**: Pressing Back across Reel, Reflect, Ascend, Account, and main tabs returns to the previous step/screen instead of exiting the app.
+- **Editable Account Profile**: Removed mascot from `AccountScreen` and added persistent `Edit Profile` (Name, Email/Handle, LeetCode URL).
+
+---
+
+## 6. Color Philosophy & Accessibility (Emotion + Contrast)
+Each tab/mode uses a deliberate emotional color with WCAG-safe contrast:
+
+| Mode | Emotion | Primary Hex | Dark / 3D Shadow | Soft Surface | Text on Primary |
+|---|---|---|---|---|---|
+| **Reel** | Curiosity & Flow | `#1CB0F6` (Electric Blue) | `#1482B8` | `#EAF7FE` | `#FFFFFF` |
+| **Reflect** | Urgency & Tension | `#FF4B4B` (Crimson Red) | `#CC3131` | `#FFEEEE` | `#FFFFFF` |
+| **Ascend** | Mastery & Calm | `#58CC02` (Emerald Green) | `#46A302` | `#EFFCE6` | `#FFFFFF` |
+| **Vault** | Ownership & Trophy | `#FFC800` (Amber Gold) | `#D9A600` | `#FFF9E0` | `#2B2100` (Dark Brown for WCAG AA+) |
+| **Account / Grit** | Focus & Grounding | `#5C4033` (Warm Espresso Brown) / `#121214` (Pitch) | `#3D2920` | `#F5EFEA` | `#FFFFFF` |
+
+---
+
+## 7. Psychological UX & Addiction Loop
+- **1-Thumb Gravity Rule**: All primary interactions live in the bottom 60% of the screen.
+- **Variable Reward Pacing**: Never serve 3 heavy cards in a row. Alternate `5s Reflex` -> `15s Pattern` -> `15s Visual X-Ray`.
+- **Zero-Dead-End Transitions**: Finishing a Reflect card offers a 1-tap *"Test in a Reel"* bridge; failing a Reel twice offers *"See Visual X-Ray"*.
+
+---
+
+## Related Specs
+- [CONTENT_FORMATS.md](./CONTENT_FORMATS.md) — 15 fast, thumb-friendly Reel question formats.
+- [BUILDING_BLOCK_CONTENT_SYSTEM.md](./BUILDING_BLOCK_CONTENT_SYSTEM.md) — Generalizable, AI-autonomous Scene Engine & JSON DSL for any visualization.
+- [SFXHaptics.md](./SFXHaptics.md) — Tactile SFX & Haptics event matrix, rising-pitch streak design, and `genmp3/` prototypes.
