@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material.icons.filled.WorkspacePremium
@@ -736,7 +737,35 @@ fun ReelItemFluid(
                             .padding(18.dp)
                     ) {
                         Column {
-                            Text(problem.title, color = theme.textPrimary, style = HelveticaTitle)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    problem.title,
+                                    color = theme.textPrimary,
+                                    style = HelveticaTitle,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                val shareContext = LocalContext.current
+                                Icon(
+                                    imageVector = Icons.Filled.Share,
+                                    contentDescription = "Share Reel",
+                                    tint = ReelBlue,
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clickable {
+                                            val shareText = "Check out this LeetLingo Reel (${problem.id}): ${problem.title}\n" +
+                                                "https://leetcode.com/problems/${problem.leetCodeSlug}/"
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                putExtra(Intent.EXTRA_TEXT, shareText)
+                                                type = "text/plain"
+                                            }
+                                            shareContext.startActivity(Intent.createChooser(intent, "Share Reel"))
+                                        }
+                                )
+                            }
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Box(
@@ -1043,9 +1072,9 @@ fun L2PseudoViewDuo(
             .imePadding(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -1064,15 +1093,15 @@ fun L2PseudoViewDuo(
 
             DuoNinjaMascot(
                 mood = "HAPPY",
-                dialogText = "Draft your pseudo-code in plain words. No syntax stress!"
+                dialogText = "Draft your pseudo-code or speak it out!"
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(175.dp)
+                    .weight(1f)
                     .clip(RoundedCornerShape(18.dp))
                     .background(theme.cardBackground)
                     .border(2.dp, theme.border, RoundedCornerShape(18.dp))
@@ -1118,20 +1147,20 @@ fun L2PseudoViewDuo(
         }
 
         Column {
-            // Slim Accessory Bar riding cleanly above keyboard (with Mic + quick tokens)
+            // Slim Accessory Bar riding cleanly above keyboard (with big Mic + quick tokens)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(ReelBlue.copy(alpha = 0.18f))
-                        .border(1.dp, ReelBlue, RoundedCornerShape(8.dp))
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ReelBlue)
                         .clickable {
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -1141,22 +1170,28 @@ fun L2PseudoViewDuo(
                                 speechLauncher.launch(intent)
                             } catch (_: Exception) { }
                         }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Mic,
-                        contentDescription = "Speak Pseudo-Code",
-                        tint = ReelBlue,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Mic,
+                            contentDescription = "Speak Pseudo-Code",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Speak", color = Color.White, style = HelveticaSmall)
+                    }
                 }
 
                 accessoryKeys.forEach { key ->
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(theme.surfaceHighlight)
-                            .border(1.dp, theme.border, RoundedCornerShape(8.dp))
+                            .border(1.dp, theme.border, RoundedCornerShape(10.dp))
                             .clickable {
                                 val curText = textFieldValue.text
                                 val cursor = textFieldValue.selection.end.coerceIn(0, curText.length)
@@ -1165,9 +1200,10 @@ fun L2PseudoViewDuo(
                                 textFieldValue = TextFieldValue(text = newText, selection = TextRange(newCursor))
                                 onPseudoChange(newText)
                             }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(key.trim(), color = theme.textPrimary, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(key.trim(), color = theme.textPrimary, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

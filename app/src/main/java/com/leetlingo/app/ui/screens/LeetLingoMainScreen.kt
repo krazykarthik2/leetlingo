@@ -53,6 +53,14 @@ fun LeetLingoMainScreen() {
     val prefs = remember { context.getSharedPreferences("leetlingo_prefs", android.content.Context.MODE_PRIVATE) }
     val todayEpoch = remember { java.time.LocalDate.now().toEpochDay() }
     val lastActiveEpoch = remember { prefs.getLong("last_active_epoch_day", -1L) }
+    val solvedReelIds = remember {
+        mutableStateListOf<String>().apply {
+            addAll(prefs.getStringSet("solved_reel_ids", emptySet()) ?: emptySet())
+        }
+    }
+    val unsolvedReels = remember(reels, solvedReelIds.size) {
+        reels.filterNot { it.id in solvedReelIds }
+    }
 
     var streakCount by remember {
         val saved = prefs.getInt("streak_count", 0)
@@ -116,10 +124,14 @@ fun LeetLingoMainScreen() {
         Box(modifier = Modifier.padding(innerPadding)) {
             when (currentTab) {
                 AppTab.REEL -> ReelFeedScreen(
-                    problems = reels,
+                    problems = unsolvedReels,
                     streakCount = streakCount,
                     streakActiveToday = streakActiveToday,
                     onSaveToVault = { problem, pseudo ->
+                        if (problem.id !in solvedReelIds) {
+                            solvedReelIds.add(problem.id)
+                            prefs.edit().putStringSet("solved_reel_ids", solvedReelIds.toSet()).apply()
+                        }
                         completeDailyAction()
                         vaultItems.add(
                             VaultItem(

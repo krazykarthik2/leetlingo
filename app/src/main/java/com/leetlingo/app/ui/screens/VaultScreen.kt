@@ -162,25 +162,21 @@ fun VaultScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
+                            var queuedForLaptop by remember(item.problem.id) { mutableStateOf(false) }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(theme.surfaceHighlight)
-                                    .clickable {
-                                        val shareText = "LeetLingo Blueprint: ${item.problem.title}\n" +
-                                            "https://leetcode.com/problems/${item.problem.leetCodeSlug}/\n\n" +
-                                            "My Pseudo-Code:\n${item.userPseudoCode}"
-                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                            putExtra(Intent.EXTRA_TEXT, shareText)
-                                            type = "text/plain"
-                                        }
-                                        context.startActivity(Intent.createChooser(sendIntent, "Send to Laptop"))
-                                    }
+                                    .background(if (queuedForLaptop) AscendGreen.copy(alpha = 0.15f) else theme.surfaceHighlight)
+                                    .clickable { queuedForLaptop = true }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Send to Laptop", color = theme.textSecondary, style = HelveticaSmall)
+                                Text(
+                                    text = if (queuedForLaptop) "Queued for Laptop" else "Send to Laptop",
+                                    color = if (queuedForLaptop) AscendGreen else theme.textSecondary,
+                                    style = HelveticaSmall
+                                )
                             }
                         }
                     }
