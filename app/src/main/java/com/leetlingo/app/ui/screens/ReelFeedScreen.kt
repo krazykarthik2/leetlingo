@@ -19,16 +19,19 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,11 +82,14 @@ sealed class FeedItem {
     data class InterstitialAd(val id: String, val sponsorTitle: String, val tagline: String) : FeedItem()
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReelFeedScreen(
     problems: List<ReelProblem>,
     streakCount: Int = 7,
     streakActiveToday: Boolean = false,
+    refreshTrigger: Int = 0,
+    onRefreshReels: () -> Unit = {},
     onSaveToVault: (ReelProblem, String) -> Unit,
     onTooHardBail: (ReelProblem) -> Unit
 ) {
@@ -153,6 +159,16 @@ fun ReelFeedScreen(
 
     val pagerState = rememberPagerState(pageCount = { feedItems.size })
     val coroutineScope = rememberCoroutineScope()
+    var isRefreshing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(refreshTrigger) {
+        if (refreshTrigger > 0) {
+            isRefreshing = true
+            pagerState.scrollToPage(0)
+            delay(350)
+            isRefreshing = false
+        }
+    }
     val prefs = remember { context.getSharedPreferences("leetlingo_prefs", android.content.Context.MODE_PRIVATE) }
     var hasLearnedToScroll by remember { mutableStateOf(prefs.getBoolean("has_learned_scroll", false)) }
 
@@ -262,31 +278,37 @@ fun ReelFeedScreen(
         // =================================================================
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (activeSolveProblem == null) {
-                VerticalPager(
-                    state = pagerState,
-                    beyondViewportPageCount = 2, // Preload next 2 reels
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = { onRefreshReels() },
                     modifier = Modifier.fillMaxSize()
-                ) { page ->
-                    when (val item = feedItems[page]) {
-                        is FeedItem.Problem -> {
-                            ReelItemFluid(
-                                problem = item.problem,
-                                showScrollNudge = page == 0 && !hasLearnedToScroll,
-                                onSwipeRightTooHard = {
-                                    onTooHardBail(item.problem)
-                                    // Smoothly scroll to the next reel
-                                    if (pagerState.currentPage < feedItems.size - 1) {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                ) {
+                    VerticalPager(
+                        state = pagerState,
+                        beyondViewportPageCount = 2, // Preload next 2 reels
+                        modifier = Modifier.fillMaxSize()
+                    ) { page ->
+                        when (val item = feedItems[page]) {
+                            is FeedItem.Problem -> {
+                                ReelItemFluid(
+                                    problem = item.problem,
+                                    isCurrentPage = pagerState.currentPage == page,
+                                    showScrollNudge = page == 0 && !hasLearnedToScroll,
+                                    onSwipeRightTooHard = {
+                                        onTooHardBail(item.problem)
+                                        // Smoothly scroll to the next reel
+                                        if (pagerState.currentPage < feedItems.size - 1) {
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                            }
                                         }
+                                    },
+                                    onCrackIt = {
+                                        activeSolveProblem = item.problem
+                                        currentLevel = SolveLevel.L1_APPROACH
                                     }
-                                },
-                                onCrackIt = {
-                                    activeSolveProblem = item.problem
-                                    currentLevel = SolveLevel.L1_APPROACH
-                                }
-                            )
-                        }
+                                )
+                            }
 
                         is FeedItem.MicroReel -> {
                             MicroReelCard(
@@ -313,6 +335,7 @@ fun ReelFeedScreen(
                             )
                         }
                     }
+                }
                 }
             } else {
                 // Interactive Modal Sheet for L1, L2 and Victory
@@ -607,6 +630,7 @@ fun InterstitialAdView(
 @Composable
 fun ReelItemFluid(
     problem: ReelProblem,
+    isCurrentPage: Boolean = true,
     showScrollNudge: Boolean = false,
     onSwipeRightTooHard: () -> Unit,
     onCrackIt: () -> Unit
@@ -614,22 +638,26 @@ fun ReelItemFluid(
     val theme = getAppThemeColors()
     var dragAccumulated by remember { mutableStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
+    var isLiked by remember(problem.id) { mutableStateOf(false) }
 
     // Threshold in pixels to complete the "I don't know yet" bail
     val swipeThreshold = 300f
 
-    // Timed progressive reveal stages (1: Ninja, 2: Statement, 3: Title+I/O, 4: Hint+CTA)
+    // Timed progressive reveal stages (ONLY starts when this reel is visible on screen)
     var revealStage by remember(problem.id) { mutableIntStateOf(0) }
     var isLingering by remember(problem.id) { mutableStateOf(false) }
 
-    LaunchedEffect(problem.id) {
-        revealStage = 1 // Ninja mascot
-        delay(350)
-        revealStage = 2 // Statement text
-        delay(450)
-        revealStage = 3 // Problem title & Input/Output
-        delay(450)
-        revealStage = 4 // Constraints/hint & "I know" CTA
+    LaunchedEffect(problem.id, isCurrentPage) {
+        if (!isCurrentPage) return@LaunchedEffect
+        if (revealStage == 0) {
+            revealStage = 1 // Ninja mascot
+            delay(350)
+            revealStage = 2 // Statement text
+            delay(450)
+            revealStage = 3 // Problem title & Input/Output
+            delay(450)
+            revealStage = 4 // Constraints/hint & "I know" CTA
+        }
         if (showScrollNudge) {
             delay(4500)
             isLingering = true // Gentle up/down nudge only before user learns to scroll
@@ -737,35 +765,7 @@ fun ReelItemFluid(
                             .padding(18.dp)
                     ) {
                         Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    problem.title,
-                                    color = theme.textPrimary,
-                                    style = HelveticaTitle,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                val shareContext = LocalContext.current
-                                Icon(
-                                    imageVector = Icons.Filled.Share,
-                                    contentDescription = "Share Reel",
-                                    tint = ReelBlue,
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clickable {
-                                            val shareText = "Check out this LeetLingo Reel (${problem.id}): ${problem.title}\n" +
-                                                "https://leetcode.com/problems/${problem.leetCodeSlug}/"
-                                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                                putExtra(Intent.EXTRA_TEXT, shareText)
-                                                type = "text/plain"
-                                            }
-                                            shareContext.startActivity(Intent.createChooser(intent, "Share Reel"))
-                                        }
-                                )
-                            }
+                            Text(problem.title, color = theme.textPrimary, style = HelveticaTitle)
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Box(
@@ -798,6 +798,50 @@ fun ReelItemFluid(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    // Instagram-style Like & Share vertical/right-aligned action bar
+                    val shareContext = LocalContext.current
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clickable { isLiked = !isLiked }
+                                .padding(horizontal = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = "Like Reel",
+                                tint = if (isLiked) ReflectRed else theme.textMuted,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clickable {
+                                    val shareText = "Check out this LeetLingo Reel (${problem.id}): ${problem.title}\n" +
+                                        "https://leetcode.com/problems/${problem.leetCodeSlug}/"
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        putExtra(Intent.EXTRA_TEXT, shareText)
+                                        type = "text/plain"
+                                    }
+                                    shareContext.startActivity(Intent.createChooser(intent, "Share Reel"))
+                                }
+                                .padding(horizontal = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "Share Reel",
+                                tint = theme.textPrimary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
                     Text(
                         "Scroll up for next reel  •  Swipe right if too hard",
                         color = theme.textSecondary,

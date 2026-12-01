@@ -5,7 +5,9 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
@@ -48,6 +50,7 @@ fun LeetLingoMainScreen() {
     val weaknessProfile = remember { repository.loadWeaknessProfile() }
 
     var currentTab by remember { mutableStateOf(AppTab.REEL) }
+    var reelRefreshTrigger by remember { mutableIntStateOf(0) }
     val vaultItems = remember { mutableStateListOf<VaultItem>() }
 
     val prefs = remember { context.getSharedPreferences("leetlingo_prefs", android.content.Context.MODE_PRIVATE) }
@@ -101,7 +104,17 @@ fun LeetLingoMainScreen() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { currentTab = tab }
+                            .pointerInput(tab) {
+                                detectTapGestures(
+                                    onTap = { currentTab = tab },
+                                    onDoubleTap = {
+                                        if (tab == AppTab.REEL) {
+                                            currentTab = AppTab.REEL
+                                            reelRefreshTrigger++
+                                        }
+                                    }
+                                )
+                            }
                             .padding(horizontal = 14.dp, vertical = 4.dp)
                     ) {
                         Icon(
@@ -127,6 +140,8 @@ fun LeetLingoMainScreen() {
                     problems = unsolvedReels,
                     streakCount = streakCount,
                     streakActiveToday = streakActiveToday,
+                    refreshTrigger = reelRefreshTrigger,
+                    onRefreshReels = { reelRefreshTrigger++ },
                     onSaveToVault = { problem, pseudo ->
                         if (problem.id !in solvedReelIds) {
                             solvedReelIds.add(problem.id)

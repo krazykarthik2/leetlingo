@@ -1,12 +1,20 @@
 package com.leetlingo.app.ui.screens
 
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
@@ -130,6 +138,13 @@ fun AccountScreen(
             Text("Activity Calendar", color = AccountTextMuted, style = HelveticaSmall)
             Spacer(modifier = Modifier.height(8.dp))
             GitHubContributionCalendar()
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Friends Strip (sorted by most questions solved, leftmost = highest)
+            Text("Friends", color = AccountTextMuted, style = HelveticaSmall)
+            Spacer(modifier = Modifier.height(8.dp))
+            FriendsHorizontalStrip()
         }
 
         Duo3DButton(
@@ -222,6 +237,137 @@ fun GitHubContributionCalendar() {
                     }
                 }
                 Text("More", color = AccountTextMuted, style = HelveticaSmall)
+            }
+        }
+    }
+}
+
+data class FriendProfile(
+    val name: String,
+    val initials: String,
+    val solvedCount: Int,
+    val avatarColor: Color
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FriendsHorizontalStrip() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val friends = remember {
+        listOf(
+            FriendProfile("Aarav", "AA", 142, AscendGreen),
+            FriendProfile("Riya", "RI", 98, ReelBlue),
+            FriendProfile("Kabir", "KA", 64, VaultYellowDark),
+            FriendProfile("Meera", "ME", 31, ReflectRed)
+        ).sortedByDescending { it.solvedCount }
+    }
+    var selectedFriend by remember { mutableStateOf<FriendProfile?>(null) }
+    var actionToast by remember { mutableStateOf<String?>(null) }
+
+    Column {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items(friends) { friend ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .combinedClickable(
+                            onClick = {},
+                            onLongClick = { selectedFriend = friend }
+                        )
+                        .padding(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(friend.avatarColor.copy(alpha = 0.22f))
+                            .border(2.dp, friend.avatarColor, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(friend.initials, color = friend.avatarColor, style = HelveticaSubtitle)
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(friend.name, color = AccountTextWhite, style = HelveticaSmall)
+                }
+            }
+
+            // Rightmost "+ Invite" button
+            item {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val intent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
+                            try {
+                                context.startActivity(intent)
+                            } catch (_: Exception) { }
+                        }
+                        .padding(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(AccountCardBlack)
+                            .border(1.5.dp, AccountBorderGray, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = "Invite",
+                            tint = AccountTextWhite,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Invite", color = AccountTextMuted, style = HelveticaSmall)
+                }
+            }
+        }
+
+        actionToast?.let { msg ->
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(msg, color = AscendGreen, style = HelveticaSmall)
+        }
+    }
+
+    selectedFriend?.let { friend ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { selectedFriend = null }) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(AccountCardBlack)
+                    .border(1.5.dp, AccountBorderGray, RoundedCornerShape(20.dp))
+                    .padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(friend.name, color = AccountTextWhite, style = HelveticaTitle)
+                    Duo3DButton(
+                        text = "Nudge",
+                        buttonColor = VaultYellow,
+                        shadowColor = VaultYellowDark,
+                        textColor = AccountBlack,
+                        onClick = {
+                            actionToast = "Nudged ${friend.name} via notification!"
+                            selectedFriend = null
+                        }
+                    )
+                    Duo3DButton(
+                        text = "Great",
+                        buttonColor = AscendGreen,
+                        shadowColor = AscendGreenDark,
+                        onClick = {
+                            actionToast = "Sent 'Great!' notification to ${friend.name}!"
+                            selectedFriend = null
+                        }
+                    )
+                }
             }
         }
     }
