@@ -65,15 +65,28 @@ fun VaultScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         // 5-Minute Warmup CTA
+        var showWarmupHint by remember { mutableStateOf(false) }
         Duo3DButton(
             text = "5-Minute Warmup (Coldest 3)",
             buttonColor = ReelBlue,
             shadowColor = ReelBlueDark,
             onClick = {
                 val coldest = vaultItems.firstOrNull { it.memoryState == MemoryState.COLD } ?: vaultItems.firstOrNull()
-                if (coldest != null) onReattemptL2(coldest)
+                if (coldest != null) {
+                    onReattemptL2(coldest)
+                } else {
+                    showWarmupHint = true
+                }
             }
         )
+        if (showWarmupHint) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                "Solve at least 1 problem in Reels to unlock 5-Minute Warmup.",
+                color = theme.textMuted,
+                style = HelveticaSmall
+            )
+        }
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -96,19 +109,6 @@ fun VaultScreen(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // 5-Minute Warmup CTA
-        Duo3DButton(
-            text = "5-Minute Warmup (Coldest 3)",
-            buttonColor = ReelBlue,
-            shadowColor = ReelBlueDark,
-            onClick = {
-                val coldest = vaultItems.firstOrNull { it.memoryState == MemoryState.COLD } ?: vaultItems.firstOrNull()
-                if (coldest != null) onReattemptL2(coldest)
-            }
-        )
 
         Spacer(modifier = Modifier.height(14.dp))
 

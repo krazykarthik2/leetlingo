@@ -1111,14 +1111,12 @@ fun L2PseudoViewDuo(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -1129,27 +1127,20 @@ fun L2PseudoViewDuo(
                 )
                 LinearProgressIndicator(
                     progress = { 0.85f },
-                    modifier = Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(6.dp)),
+                    modifier = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)),
                     color = ReelBlue,
                     trackColor = theme.border
                 )
             }
 
-            DuoNinjaMascot(
-                mood = "HAPPY",
-                dialogText = "Draft your pseudo-code or speak it out!"
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(theme.cardBackground)
-                    .border(2.dp, theme.border, RoundedCornerShape(18.dp))
-                    .padding(12.dp)
+                    .border(2.dp, theme.border, RoundedCornerShape(16.dp))
+                    .padding(10.dp)
             ) {
                 TextField(
                     value = textFieldValue,
