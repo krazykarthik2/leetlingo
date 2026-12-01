@@ -1,5 +1,7 @@
 package com.leetlingo.app.ui.components
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,6 +44,7 @@ fun Duo3DButton(
 ) {
     var isPressed by remember { mutableStateOf(false) }
     val pressOffset by animateFloatAsState(targetValue = if (isPressed) 4f else 0f, label = "pressOffset")
+    val haptics = LocalHapticFeedback.current
 
     Box(
         modifier = modifier
@@ -61,6 +66,10 @@ fun Duo3DButton(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                try {
+                    ToneGenerator(AudioManager.STREAM_MUSIC, 35).startTone(ToneGenerator.TONE_PROP_BEEP, 45)
+                } catch (_: Exception) { }
                 onClick()
             }
     ) {

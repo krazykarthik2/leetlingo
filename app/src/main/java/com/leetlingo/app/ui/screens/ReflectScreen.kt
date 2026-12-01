@@ -169,7 +169,13 @@ fun ReflectScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Topic Mastery List with interactive selection
+            // Topic Mastery List (Leak Meter / Heat-Strip: top 3 urgent leaks + collapsed All Topics drawer)
+            var showAllTopics by remember { mutableStateOf(false) }
+            val sortedTopics = remember(profile.topics, patchedBoosts) {
+                profile.topics.sortedBy { it.masteryScore + (patchedBoosts[it.name] ?: 0) }
+            }
+            val visibleTopics = if (showAllTopics) sortedTopics else sortedTopics.take(3)
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -179,7 +185,10 @@ fun ReflectScreen(
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    profile.topics.forEach { topic ->
+                    visibleTopics.forEach { topic ->
+                        val boost = patchedBoosts[topic.name] ?: 0
+                        val effectiveScore = (topic.masteryScore + boost).coerceAtMost(100)
+                        val isPlugged = boost > 0
                         val isSelected = topic.name == selectedTopicName
                         Column(
                             modifier = Modifier
@@ -194,7 +203,14 @@ fun ReflectScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (topic.isBiggestBleed) {
+                                    if (isPlugged) {
+                                        Icon(
+                                            imageVector = Icons.Filled.CheckCircle,
+                                            contentDescription = "Plugged",
+                                            tint = AscendGreen,
+                                            modifier = Modifier.size(16.dp).padding(end = 4.dp)
+                                        )
+                                    } else if (topic.isBiggestBleed) {
                                         Icon(
                                             imageVector = Icons.Filled.Warning,
                                             contentDescription = "Bleed",
@@ -209,22 +225,33 @@ fun ReflectScreen(
                                     )
                                 }
                                 Text(
-                                    text = "${topic.masteryScore}%",
-                                    color = if (topic.masteryScore < 50) ReflectRed else theme.textPrimary,
+                                    text = "$effectiveScore%",
+                                    color = if (isPlugged) AscendGreen else if (effectiveScore < 50) ReflectRed else theme.textPrimary,
                                     style = HelveticaSmall
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             LinearProgressIndicator(
-                                progress = { topic.masteryScore / 100f },
+                                progress = { effectiveScore / 100f },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(10.dp)
                                     .clip(RoundedCornerShape(5.dp)),
-                                color = if (topic.isBiggestBleed) ReflectRed else if (topic.masteryScore > 70) AscendGreen else VaultYellowDark,
+                                color = if (isPlugged) AscendGreen else if (topic.isBiggestBleed) ReflectRed else if (effectiveScore > 70) AscendGreen else VaultYellowDark,
                                 trackColor = theme.surfaceHighlight
                             )
                         }
+                    }
+
+                    if (sortedTopics.size > 3) {
+                        Text(
+                            text = if (showAllTopics) "Show Top 3 Leaks" else "All Topics (${sortedTopics.size})",
+                            color = theme.textMuted,
+                            style = HelveticaSmall,
+                            modifier = Modifier
+                                .clickable { showAllTopics = !showAllTopics }
+                                .padding(top = 4.dp)
+                        )
                     }
                 }
             }

@@ -1,17 +1,21 @@
 package com.leetlingo.app.ui.screens
 
+import android.speech.tts.TextToSpeech
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WavingHand
@@ -25,8 +29,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -36,7 +46,9 @@ import com.leetlingo.app.data.model.ReelProblem
 import com.leetlingo.app.ui.components.Duo3DButton
 import com.leetlingo.app.ui.components.DuoNinjaMascot
 import com.leetlingo.app.ui.components.DuoOptionCard
+import com.leetlingo.app.ui.components.MicroReelCard
 import com.leetlingo.app.ui.theme.*
+import java.util.Locale
 
 enum class SolveLevel {
     REEL_CARD,
@@ -45,9 +57,16 @@ enum class SolveLevel {
     L2_WIN_PYTHON
 }
 
-// Model to represent items in the endless vertical feed (Problem Reel or Interstitial Ad)
+// Model to represent items in the endless vertical feed (Problem Reel, Micro-Reel, or Interstitial Ad)
 sealed class FeedItem {
     data class Problem(val problem: ReelProblem) : FeedItem()
+    data class MicroReel(
+        val id: String,
+        val title: String,
+        val codeLines: List<String>,
+        val bugLineIndex: Int,
+        val explanation: String
+    ) : FeedItem()
     data class InterstitialAd(val id: String, val sponsorTitle: String, val tagline: String) : FeedItem()
 }
 
@@ -71,14 +90,45 @@ fun ReelFeedScreen(
         return
     }
 
-    // Interleave ads between reels: every 3 problems, insert an ad card
+    // Interleave ads and 5-second micro-reels between problems
     var isSubscribedNoAds by remember { mutableStateOf(false) }
     var showPaywallDialog by remember { mutableStateOf(false) }
+    var commuteModeEnabled by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+
+    DisposableEffect(Unit) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                engine?.language = Locale.US
+            }
+        }
+        tts = engine
+        onDispose { engine.shutdown() }
+    }
 
     val feedItems = remember(problems, isSubscribedNoAds) {
         val list = mutableListOf<FeedItem>()
         problems.forEachIndexed { index, problem ->
             list.add(FeedItem.Problem(problem))
+            if ((index + 1) % 2 == 0) {
+                list.add(
+                    FeedItem.MicroReel(
+                        id = "micro_${index + 1}",
+                        title = "Binary Search Mid Overflow",
+                        codeLines = listOf(
+                            "while left <= right:",
+                            "    mid = (left + right) / 2",
+                            "    if nums[mid] == target: return mid",
+                            "    elif nums[mid] < target: left = mid + 1",
+                            "    else: right = mid - 1"
+                        ),
+                        bugLineIndex = 1,
+                        explanation = "In typed languages, (left + right) can overflow; use left + (right - left) / 2."
+                    )
+                )
+            }
             if (!isSubscribedNoAds && (index + 1) % 3 == 0) {
                 list.add(
                     FeedItem.InterstitialAd(
@@ -94,6 +144,19 @@ fun ReelFeedScreen(
 
     val pagerState = rememberPagerState(pageCount = { feedItems.size })
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(commuteModeEnabled, pagerState.currentPage) {
+        if (commuteModeEnabled) {
+            val currentItem = feedItems.getOrNull(pagerState.currentPage)
+            if (currentItem is FeedItem.Problem) {
+                val p = currentItem.problem
+                val optionsText = p.options.mapIndexed { i, o -> "Option ${i + 1}: ${o.title}" }.joinToString(". ")
+                tts?.speak("${p.title}. ${p.statement}. $optionsText", TextToSpeech.QUEUE_FLUSH, null, p.id)
+            }
+        } else {
+            tts?.stop()
+        }
+    }
     var activeSolveProblem by remember { mutableStateOf<ReelProblem?>(null) }
     var currentLevel by remember { mutableStateOf(SolveLevel.REEL_CARD) }
     var userPseudoInput by remember { mutableStateOf("") }
@@ -131,19 +194,45 @@ fun ReelFeedScreen(
                     style = HelveticaSubtitle
                 )
             }
-            // Pro Ad-Free Pill / Status Indicator
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSubscribedNoAds) AscendGreen.copy(alpha = 0.15f) else Color.Transparent)
-                    .clickable { showPaywallDialog = true }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = if (isSubscribedNoAds) "Pro Shinobi" else "No Ads",
-                    color = if (isSubscribedNoAds) AscendGreen else theme.textMuted,
-                    style = HelveticaSmall
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Audio-Only Commute Mode Toggle
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (commuteModeEnabled) ReelBlue.copy(alpha = 0.2f) else Color.Transparent)
+                        .clickable { commuteModeEnabled = !commuteModeEnabled }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Headphones,
+                            contentDescription = "Commute Mode",
+                            tint = if (commuteModeEnabled) ReelBlue else theme.textMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (commuteModeEnabled) "Audio On" else "Audio",
+                            color = if (commuteModeEnabled) ReelBlue else theme.textMuted,
+                            style = HelveticaSmall
+                        )
+                    }
+                }
+
+                // Pro Ad-Free Pill / Status Indicator
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isSubscribedNoAds) AscendGreen.copy(alpha = 0.15f) else Color.Transparent)
+                        .clickable { showPaywallDialog = true }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (isSubscribedNoAds) "Pro Shinobi" else "No Ads",
+                        color = if (isSubscribedNoAds) AscendGreen else theme.textMuted,
+                        style = HelveticaSmall
+                    )
+                }
             }
         }
 
@@ -176,6 +265,22 @@ fun ReelFeedScreen(
                                 onCrackIt = {
                                     activeSolveProblem = item.problem
                                     currentLevel = SolveLevel.L1_APPROACH
+                                }
+                            )
+                        }
+
+                        is FeedItem.MicroReel -> {
+                            MicroReelCard(
+                                title = item.title,
+                                codeLines = item.codeLines,
+                                bugLineIndex = item.bugLineIndex,
+                                explanation = item.explanation,
+                                onResolved = {
+                                    if (pagerState.currentPage < feedItems.size - 1) {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                        }
+                                    }
                                 }
                             )
                         }
@@ -843,6 +948,33 @@ fun L1ApproachViewDuo(
     }
 }
 
+private val ALGO_TOKENS = listOf(
+    "hashmap", "map", "hash", "visited", "seen", "left", "right", "mid",
+    "dp", "stack", "queue", "for", "while", "if", "else", "xor", "o(n)", "o(1)"
+)
+
+class ConceptHighlightTransformation(private val highlightColor: Color) : VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): TransformedText {
+        val raw = text.text
+        val lower = raw.lowercase()
+        val annotated = buildAnnotatedString {
+            append(raw)
+            ALGO_TOKENS.forEach { token ->
+                var start = lower.indexOf(token)
+                while (start >= 0) {
+                    addStyle(
+                        SpanStyle(color = highlightColor, fontWeight = FontWeight.Bold),
+                        start,
+                        start + token.length
+                    )
+                    start = lower.indexOf(token, start + token.length)
+                }
+            }
+        }
+        return TransformedText(annotated, OffsetMapping.Identity)
+    }
+}
+
 @Composable
 fun L2PseudoViewDuo(
     problem: ReelProblem,
@@ -853,9 +985,12 @@ fun L2PseudoViewDuo(
     onClose: () -> Unit
 ) {
     val theme = getAppThemeColors()
+    val accessoryKeys = listOf("[]", "{}", "->", "==", "!=", "O(n)", "for ", "if ")
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
@@ -882,21 +1017,22 @@ fun L2PseudoViewDuo(
                 dialogText = "Draft your pseudo-code in plain words. No syntax stress!"
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
+                    .height(175.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(theme.cardBackground)
                     .border(2.dp, theme.border, RoundedCornerShape(18.dp))
-                    .padding(14.dp)
+                    .padding(12.dp)
             ) {
                 TextField(
                     value = pseudoText,
                     onValueChange = onPseudoChange,
                     modifier = Modifier.fillMaxSize(),
+                    visualTransformation = remember { ConceptHighlightTransformation(ReelBlue) },
                     placeholder = { Text("e.g. initialize map seen, iterate nums, check complement in map...", color = theme.textMuted) },
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = theme.cardBackground,
@@ -910,7 +1046,7 @@ fun L2PseudoViewDuo(
             }
 
             feedback?.let {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 val isGood = it.contains("Correct")
                 Box(
                     modifier = Modifier
@@ -928,19 +1064,44 @@ fun L2PseudoViewDuo(
             }
         }
 
-        Duo3DButton(
-            text = "Verify Logic",
-            buttonColor = ReelBlue,
-            shadowColor = ReelBlueDark,
-            enabled = pseudoText.isNotBlank(),
-            onClick = onVerify
-        )
+        Column {
+            // Slim Accessory Bar riding cleanly above keyboard
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                accessoryKeys.forEach { key ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(theme.surfaceHighlight)
+                            .border(1.dp, theme.border, RoundedCornerShape(8.dp))
+                            .clickable { onPseudoChange(pseudoText + key) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(key.trim(), color = theme.textPrimary, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Duo3DButton(
+                text = "Verify Logic",
+                buttonColor = ReelBlue,
+                shadowColor = ReelBlueDark,
+                enabled = pseudoText.isNotBlank(),
+                onClick = onVerify
+            )
+        }
     }
 }
 
 @Composable
 fun L2WinPythonViewDuo(
     problem: ReelProblem,
+    userPseudoCode: String = "",
     onSaveVaultAndContinue: () -> Unit
 ) {
     val theme = getAppThemeColors()
@@ -952,10 +1113,29 @@ fun L2WinPythonViewDuo(
         Column {
             DuoNinjaMascot(
                 mood = "HAPPY",
-                dialogText = "Kata mastered! Here is the clean Python 3 implementation."
+                dialogText = "Kata mastered! See how your pseudo-code turns into clean Python 3."
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // The "Aha!" Diff: User's Pseudo-Code
+            if (userPseudoCode.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(theme.surfaceHighlight)
+                        .border(1.dp, theme.border, RoundedCornerShape(16.dp))
+                        .padding(14.dp)
+                ) {
+                    Column {
+                        Text("Your Pseudo-Code", color = theme.textMuted, style = HelveticaSmall)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(userPseudoCode, color = theme.textPrimary, style = HelveticaBody, maxLines = 3)
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             Box(
                 modifier = Modifier
