@@ -935,7 +935,10 @@ fun L1ApproachViewDuo(
     var showResultSheet by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .consumeWindowInsets(WindowInsets.navigationBars)
+            .imePadding(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
@@ -1095,7 +1098,10 @@ fun L2PseudoViewDuo(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .consumeWindowInsets(WindowInsets.navigationBars)
+            .imePadding(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1247,7 +1253,10 @@ fun L2WinPythonViewDuo(
     val theme = getAppThemeColors()
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .consumeWindowInsets(WindowInsets.navigationBars)
+            .imePadding(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
