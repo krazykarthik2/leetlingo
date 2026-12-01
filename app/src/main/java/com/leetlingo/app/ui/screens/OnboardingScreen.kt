@@ -403,11 +403,11 @@ fun OnboardingScreen(
                     buttonColor = AscendGreen,
                     shadowColor = AscendGreenDark,
                     onClick = {
+                        val perms = mutableListOf(Manifest.permission.READ_CONTACTS)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                        } else {
-                            step = OnboardingStep.LEETCODE_URL
+                            perms.add(Manifest.permission.POST_NOTIFICATIONS)
                         }
+                        permissionLauncher.launch(perms.toTypedArray())
                     }
                 )
             }

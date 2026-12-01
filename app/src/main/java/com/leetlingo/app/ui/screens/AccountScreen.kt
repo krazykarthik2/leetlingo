@@ -1,13 +1,19 @@
 package com.leetlingo.app.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.ContactsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -379,22 +386,70 @@ fun FriendsHorizontalStrip(onInviteClick: () -> Unit) {
 
 data class ContactInviteItem(
     val contactName: String,
-    val username: String?, // null if not on LeetLingo yet
-    val solvedLastWeek: Int
+    val phoneNumber: String,
+    val username: String? = null,
+    val solvedLastWeek: Int = 0
 )
 
 @Composable
 fun InviteFriendsScreen(onBack: () -> Unit) {
-    val contacts = remember {
-        listOf(
-            ContactInviteItem("Rohan Sharma", "@rohan_codes", 21),
-            ContactInviteItem("Ananya Verma", "@ananya_dp", 16),
-            ContactInviteItem("Vikram Patel", null, 0),
-            ContactInviteItem("Sneha Nair", "@sneha_trees", 11),
-            ContactInviteItem("Arjun Mehta", null, 0)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
+                PackageManager.PERMISSION_GRANTED
         )
     }
+    var contacts by remember { mutableStateOf<List<ContactInviteItem>>(emptyList()) }
+    var searchQuery by remember { mutableStateOf("") }
     var sentActions by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasPermission = granted
+    }
+
+    LaunchedEffect(hasPermission) {
+        if (hasPermission) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val loaded = mutableListOf<ContactInviteItem>()
+                val seenNames = mutableSetOf<String>()
+                try {
+                    val cursor = context.contentResolver.query(
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        arrayOf(
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.NUMBER
+                        ),
+                        null,
+                        null,
+                        "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+                    )
+                    cursor?.use {
+                        val nameIdx = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                        val numIdx = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                        while (it.moveToNext()) {
+                            val name = it.getString(nameIdx)?.trim() ?: continue
+                            val num = it.getString(numIdx)?.trim() ?: ""
+                            if (name.isNotBlank() && seenNames.add(name)) {
+                                loaded.add(ContactInviteItem(contactName = name, phoneNumber = num))
+                            }
+                        }
+                    }
+                } catch (_: Exception) { }
+                contacts = loaded
+            }
+        }
+    }
+
+    val filteredContacts = remember(contacts, searchQuery) {
+        if (searchQuery.isBlank()) contacts
+        else contacts.filter {
+            it.contactName.contains(searchQuery, ignoreCase = true) ||
+                it.phoneNumber.contains(searchQuery, ignoreCase = true)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -403,7 +458,7 @@ fun InviteFriendsScreen(onBack: () -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -418,69 +473,125 @@ fun InviteFriendsScreen(onBack: () -> Unit) {
                 Text("Invite Friends", color = AccountTextWhite, style = HelveticaTitle)
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                contacts.forEach { contact ->
-                    val isDone = contact.contactName in sentActions
-                    val hasAccount = contact.username != null
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(AccountCardBlack)
-                            .border(1.dp, AccountBorderGray, RoundedCornerShape(16.dp))
-                            .padding(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+            if (!hasPermission) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(AccountCardBlack)
+                        .border(1.dp, AccountBorderGray, RoundedCornerShape(18.dp))
+                        .padding(20.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Contacts Access Needed", color = AccountTextWhite, style = HelveticaSubtitle)
+                        Text(
+                            "Allow LeetLingo to read your contacts so you can invite friends or send friend requests.",
+                            color = AccountTextMuted,
+                            style = HelveticaBody
+                        )
+                        Duo3DButton(
+                            text = "Allow Contacts",
+                            buttonColor = AscendGreen,
+                            shadowColor = AscendGreenDark,
+                            onClick = { permissionLauncher.launch(Manifest.permission.READ_CONTACTS) }
+                        )
+                    }
+                }
+            } else {
+                // Search Bar
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search contacts...", color = AccountTextMuted, style = HelveticaSmall) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Search", tint = AccountTextMuted) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = AccountTextWhite,
+                        unfocusedTextColor = AccountTextWhite,
+                        focusedBorderColor = AscendGreen,
+                        unfocusedBorderColor = AccountBorderGray,
+                        focusedContainerColor = AccountCardBlack,
+                        unfocusedContainerColor = AccountCardBlack
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filteredContacts, key = { it.contactName + it.phoneNumber }) { contact ->
+                        val isDone = contact.contactName in sentActions
+                        val hasAccount = contact.username != null
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(AccountCardBlack)
+                                .border(1.dp, AccountBorderGray, RoundedCornerShape(16.dp))
+                                .padding(14.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(contact.contactName, color = AccountTextWhite, style = HelveticaSubtitle)
-                                if (hasAccount) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(contact.contactName, color = AccountTextWhite, style = HelveticaSubtitle)
+                                    if (hasAccount) {
+                                        Text(
+                                            "${contact.username}  •  ${contact.solvedLastWeek} solved last week",
+                                            color = AscendGreen,
+                                            style = HelveticaSmall
+                                        )
+                                    } else {
+                                        Text(
+                                            contact.phoneNumber.ifBlank { "Not on LeetLingo yet" },
+                                            color = AccountTextMuted,
+                                            style = HelveticaSmall
+                                        )
+                                    }
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            when {
+                                                isDone -> Color(0xFF1E1E1E)
+                                                hasAccount -> AscendGreen
+                                                else -> ReelBlue
+                                            }
+                                        )
+                                        .clickable {
+                                            sentActions = sentActions + contact.contactName
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
                                     Text(
-                                        "${contact.username}  •  ${contact.solvedLastWeek} solved last week",
-                                        color = AscendGreen,
+                                        text = when {
+                                            isDone && hasAccount -> "Requested"
+                                            isDone -> "Invited"
+                                            hasAccount -> "Friend Request"
+                                            else -> "Invite"
+                                        },
+                                        color = if (isDone) AccountTextMuted else AccountBlack,
                                         style = HelveticaSmall
                                     )
-                                } else {
-                                    Text("Not on LeetLingo yet", color = AccountTextMuted, style = HelveticaSmall)
                                 }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        when {
-                                            isDone -> Color(0xFF1E1E1E)
-                                            hasAccount -> AscendGreen
-                                            else -> ReelBlue
-                                        }
-                                    )
-                                    .clickable {
-                                        sentActions = sentActions + contact.contactName
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = when {
-                                        isDone && hasAccount -> "Requested"
-                                        isDone -> "Invited"
-                                        hasAccount -> "Friend Request"
-                                        else -> "Invite"
-                                    },
-                                    color = if (isDone) AccountTextMuted else AccountBlack,
-                                    style = HelveticaSmall
-                                )
                             }
                         }
                     }
                 }
             }
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         Duo3DButton(
             text = "Done",
