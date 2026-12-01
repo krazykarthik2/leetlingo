@@ -3,12 +3,15 @@ package com.leetlingo.app.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.leetlingo.app.ui.components.Duo3DButton
 import com.leetlingo.app.ui.components.DuoNinjaMascot
@@ -107,7 +112,35 @@ fun AccountScreen(
             var profileName by remember { mutableStateOf(prefs.getString("profile_name", "Karthik") ?: "Karthik") }
             var profileHandle by remember { mutableStateOf(prefs.getString("profile_handle", "karthik@domain.dev") ?: "karthik@domain.dev") }
             var leetCodeUrl by remember { mutableStateOf(prefs.getString("leetcode_url", "") ?: "") }
+            var profilePicUri by remember { mutableStateOf(prefs.getString("profile_pic_uri", null)) }
             var showEditProfile by remember { mutableStateOf(false) }
+
+            val pickImageLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.GetContent()
+            ) { uri: Uri? ->
+                if (uri != null) {
+                    try {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    } catch (_: Exception) { }
+                    profilePicUri = uri.toString()
+                    prefs.edit().putString("profile_pic_uri", uri.toString()).apply()
+                }
+            }
+
+            val profileBitmap = remember(profilePicUri) {
+                profilePicUri?.let { uriStr ->
+                    try {
+                        context.contentResolver.openInputStream(Uri.parse(uriStr))?.use { stream ->
+                            BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -123,11 +156,38 @@ fun AccountScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(profileName, color = AccountTextWhite, style = HelveticaTitle)
-                            Text(profileHandle, color = AccountTextMuted, style = HelveticaBody)
-                            if (leetCodeUrl.isNotBlank()) {
-                                Text(leetCodeUrl, color = ReelBlue, style = HelveticaSmall)
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(ReelBlue.copy(alpha = 0.2f))
+                                    .border(2.dp, ReelBlue, CircleShape)
+                                    .clickable { pickImageLauncher.launch("image/*") },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (profileBitmap != null) {
+                                    Image(
+                                        bitmap = profileBitmap,
+                                        contentDescription = "Profile Picture",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    val initials = profileName.trim().take(2).uppercase().ifBlank { "LL" }
+                                    Text(initials, color = ReelBlue, style = HelveticaTitle)
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text(profileName, color = AccountTextWhite, style = HelveticaTitle)
+                                Text(profileHandle, color = AccountTextMuted, style = HelveticaBody)
+                                if (leetCodeUrl.isNotBlank()) {
+                                    Text(leetCodeUrl, color = ReelBlue, style = HelveticaSmall)
+                                }
                             }
                         }
                         Icon(
