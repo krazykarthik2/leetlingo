@@ -1,5 +1,6 @@
 package com.leetlingo.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -290,6 +291,9 @@ fun AscendDynamicLessonFlow(
 ) {
     val theme = getAppThemeColors()
     var slideIndex by remember { mutableIntStateOf(0) }
+    BackHandler {
+        if (slideIndex > 0) slideIndex-- else onClose()
+    }
     val isComplete = slideIndex >= slides.size
     val progressFraction = if (isComplete) 1f else (slideIndex + 1f) / (slides.size + 1f)
 

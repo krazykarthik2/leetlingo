@@ -3,6 +3,7 @@ package com.leetlingo.app.ui.screens
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -129,6 +130,17 @@ fun ReflectScreen(
 
     var currentPhase by remember { mutableStateOf(GapAttackPhase.OVERVIEW) }
     var patchedBoosts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+
+    BackHandler(enabled = currentPhase != GapAttackPhase.OVERVIEW) {
+        currentPhase = when (currentPhase) {
+            GapAttackPhase.PHASE_COMPLETE -> GapAttackPhase.PHASE_5_PATCH_CODE
+            GapAttackPhase.PHASE_5_PATCH_CODE -> GapAttackPhase.PHASE_4_DRILL
+            GapAttackPhase.PHASE_4_DRILL -> GapAttackPhase.PHASE_3_TRAP
+            GapAttackPhase.PHASE_3_TRAP -> GapAttackPhase.PHASE_2_INVARIANT
+            GapAttackPhase.PHASE_2_INVARIANT -> GapAttackPhase.PHASE_1_MENTAL_MODEL
+            else -> GapAttackPhase.OVERVIEW
+        }
+    }
 
     if (currentPhase != GapAttackPhase.OVERVIEW && activeTopic != null) {
         GapAttackPhaseFlow(

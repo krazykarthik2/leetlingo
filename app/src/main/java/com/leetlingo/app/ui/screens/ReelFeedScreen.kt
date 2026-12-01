@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -191,6 +192,14 @@ fun ReelFeedScreen(
     }
     var activeSolveProblem by remember { mutableStateOf<ReelProblem?>(null) }
     var currentLevel by remember { mutableStateOf(SolveLevel.REEL_CARD) }
+
+    BackHandler(enabled = activeSolveProblem != null) {
+        when (currentLevel) {
+            SolveLevel.L2_WIN_PYTHON -> currentLevel = SolveLevel.L2_PSEUDO
+            SolveLevel.L2_PSEUDO -> currentLevel = SolveLevel.L1_APPROACH
+            else -> activeSolveProblem = null
+        }
+    }
     var userPseudoInput by remember { mutableStateOf("") }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
 

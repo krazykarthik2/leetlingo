@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -51,6 +52,11 @@ fun AccountScreen(
 ) {
     var showSettings by remember { mutableStateOf(false) }
     var showInviteScreen by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showSettings || showInviteScreen) {
+        showSettings = false
+        showInviteScreen = false
+    }
 
     if (showSettings) {
         SettingsScreen(
