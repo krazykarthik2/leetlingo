@@ -1079,6 +1079,7 @@ fun L2PseudoViewDuo(
     onClose: () -> Unit
 ) {
     val theme = getAppThemeColors()
+    val isImeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     val accessoryKeys = listOf("[]", "{}", "->", "==", "!=", "O(n)", "for ", "if ")
     var textFieldValue by remember {
         mutableStateOf(TextFieldValue(text = pseudoText, selection = TextRange(pseudoText.length)))
@@ -1100,7 +1101,7 @@ fun L2PseudoViewDuo(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .consumeWindowInsets(WindowInsets.navigationBars)
+            .consumeWindowInsets(PaddingValues(bottom = 80.dp))
             .imePadding(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1121,6 +1122,14 @@ fun L2PseudoViewDuo(
                     color = ReelBlue,
                     trackColor = theme.border
                 )
+            }
+
+            if (!isImeVisible) {
+                DuoNinjaMascot(
+                    mood = "HAPPY",
+                    dialogText = "Draft your pseudo-code or speak it out!"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
             }
 
             Box(
