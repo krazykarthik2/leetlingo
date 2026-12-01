@@ -1,95 +1,170 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
 
 export default function App() {
-  const [leaderboard, setLeaderboard] = useState([]);
+  const [userId, setUserId] = useState(() => localStorage.getItem('leetlingo_user') || '');
+  const [handleInput, setHandleInput] = useState(
+    () => localStorage.getItem('leetlingo_user') || ''
+  );
   const [apiStatus, setApiStatus] = useState('checking');
+  const [progress, setProgress] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const loadData = useCallback(async (activeUser) => {
+    setLoading(true);
+    try {
+      const healthRes = await fetch(`${API_URL}/api/health`);
+      if (!healthRes.ok) throw new Error('API offline');
+      setApiStatus('online');
+
+      const lbRes = await fetch(`${API_URL}/api/leaderboard`);
+      if (lbRes.ok) {
+        const lbData = await lbRes.json();
+        if (Array.isArray(lbData)) setLeaderboard(lbData);
+      }
+
+      if (activeUser) {
+        const [progRes, subRes] = await Promise.all([
+          fetch(`${API_URL}/api/progress/${encodeURIComponent(activeUser)}`),
+          fetch(`${API_URL}/api/submissions/${encodeURIComponent(activeUser)}`),
+        ]);
+        if (progRes.ok) setProgress(await progRes.json());
+        if (subRes.ok) {
+          const subData = await subRes.json();
+          if (Array.isArray(subData)) setSubmissions(subData);
+        }
+      } else {
+        setProgress(null);
+        setSubmissions([]);
+      }
+    } catch {
+      setApiStatus('offline');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
+    loadData(userId);
+  }, [userId, loadData]);
 
-    async function load() {
-      try {
-        const healthRes = await fetch(`${API_URL}/api/health`);
-        if (!healthRes.ok) throw new Error('API offline');
-        if (active) setApiStatus('online');
+  function handleLogin(e) {
+    e.preventDefault();
+    const cleaned = handleInput.trim();
+    if (!cleaned) return;
+    localStorage.setItem('leetlingo_user', cleaned);
+    setUserId(cleaned);
+  }
 
-        const lbRes = await fetch(`${API_URL}/api/leaderboard`);
-        if (lbRes.ok) {
-          const data = await lbRes.json();
-          if (active && Array.isArray(data)) setLeaderboard(data);
-        }
-      } catch {
-        if (active) setApiStatus('offline');
-      }
-    }
-
-    load();
-    return () => {
-      active = false;
-    };
-  }, []);
+  function handleLogout() {
+    localStorage.removeItem('leetlingo_user');
+    setUserId('');
+    setHandleInput('');
+    setProgress(null);
+    setSubmissions([]);
+  }
 
   return (
     <div className="page">
       <nav className="nav">
         <div className="logo">LEETLINGO</div>
         <div className="nav-links">
-          <span>ANDROID</span>
-          <span>EXTENSION</span>
           <span>API: {apiStatus.toUpperCase()}</span>
+          {userId ? (
+            <button className="btn-link" onClick={handleLogout}>
+              LOGOUT ({userId.toUpperCase()})
+            </button>
+          ) : (
+            <span>NOT SIGNED IN</span>
+          )}
         </div>
       </nav>
 
       <section className="hero">
         <h1>MASTER ALGORITHMS LIKE A LANGUAGE.</h1>
         <p>
-          Bite-sized pattern drills on Android, instant problem syncing from LeetCode via our
-          Chrome Extension, and unified XP tracking backed by MongoDB Atlas.
+          Sync your LeetCode solves from the Chrome Extension or Android app and inspect your
+          Vault, XP, Streak, and Global Leaderboard in real time.
         </p>
-        <div className="hero-actions">
-          <a className="btn btn-primary" href="#ecosystem">
-            EXPLORE ECOSYSTEM
-          </a>
-          <a className="btn btn-secondary" href="#leaderboard">
-            VIEW LEADERBOARD
-          </a>
-        </div>
+
+        <form className="login-bar" onSubmit={handleLogin}>
+          <input
+            type="text"
+            placeholder="Enter your LeetLingo handle (e.g. karthik)"
+            value={handleInput}
+            onChange={(e) => setHandleInput(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary">
+            {userId ? 'SWITCH / SYNC' : 'LOGIN & SYNC'}
+          </button>
+        </form>
       </section>
 
-      <section id="ecosystem" className="grid">
-        <div className="card">
-          <h2>ANDROID APP</h2>
-          <p className="muted">
-            Interactive Reels, Pseudocode Reflect &amp; Ascend challenges, Streak tracking, and
-            Pattern mastery.
-          </p>
-        </div>
-        <div className="card">
-          <h2>CHROME EXTENSION</h2>
-          <p className="muted">
-            Detects active LeetCode problems and syncs solved submissions (+25 XP) straight to your
-            LeetLingo account.
-          </p>
-        </div>
-        <div className="card">
-          <h2>BACKEND &amp; ATLAS</h2>
-          <p className="muted">
-            Express + Mongoose REST API storing user progress, submissions, and global
-            leaderboards in MongoDB Atlas.
-          </p>
-        </div>
-      </section>
+      {userId && (
+        <section className="stats-grid">
+          <div className="stat-card">
+            <span className="stat-label">TOTAL XP</span>
+            <span className="stat-value">{progress?.xp ?? 0}</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-label">STREAK</span>
+            <span className="stat-value">{progress?.streak ?? 0} DAYS</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-label">HEARTS</span>
+            <span className="stat-value">{progress?.hearts ?? 5}</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-label">VAULT SOLVES</span>
+            <span className="stat-value">{submissions.length}</span>
+          </div>
+        </section>
+      )}
 
-      <section id="leaderboard" className="grid">
+      <section className="grid">
+        <div className="card">
+          <div className="card-header">
+            <h2>VAULT — SYNCED PROBLEMS</h2>
+            {userId && (
+              <button className="btn-link" onClick={() => loadData(userId)} disabled={loading}>
+                {loading ? 'SYNCING...' : 'REFRESH'}
+              </button>
+            )}
+          </div>
+          {!userId ? (
+            <p className="muted">Sign in with your handle above to load your Vault.</p>
+          ) : submissions.length === 0 ? (
+            <p className="muted">
+              No problems in your Vault yet. Open any LeetCode problem and click SYNC TO LEETLINGO
+              in the Chrome Extension.
+            </p>
+          ) : (
+            <div className="list">
+              {submissions.map((item) => (
+                <div className="row" key={item._id || `${item.problemSlug}-${item.createdAt}`}>
+                  <div>
+                    <div className="row-title">{item.problemTitle}</div>
+                    <div className="muted">
+                      {item.pattern || 'General'} · {item.source?.toUpperCase() || 'EXTENSION'}
+                    </div>
+                  </div>
+                  <span className="pill">{(item.difficulty || 'Unknown').toUpperCase()}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="card">
           <h2>GLOBAL LEADERBOARD</h2>
           {leaderboard.length === 0 ? (
             <p className="muted">
               {apiStatus === 'online'
                 ? 'No synced users yet. Sync a problem from the Chrome Extension to appear here.'
-                : `Backend offline (${API_URL}). Start the backend server to load live rankings.`}
+                : `Backend offline (${API_URL}).`}
             </p>
           ) : (
             <div className="list">
