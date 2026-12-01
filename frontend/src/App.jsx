@@ -1,17 +1,28 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+
+function decodeJwtPayload(token) {
+  const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(atob(base64));
+}
 
 export default function App() {
-  const [userId, setUserId] = useState(() => localStorage.getItem('leetlingo_user') || '');
-  const [handleInput, setHandleInput] = useState(
-    () => localStorage.getItem('leetlingo_user') || ''
-  );
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('leetlingo_google_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [apiStatus, setApiStatus] = useState('checking');
   const [progress, setProgress] = useState(null);
   const [submissions, setSubmissions] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(false);
+  const googleBtnRef = useRef(null);
 
   const loadData = useCallback(async (activeUser) => {
     setLoading(true);
@@ -26,10 +37,10 @@ export default function App() {
         if (Array.isArray(lbData)) setLeaderboard(lbData);
       }
 
-      if (activeUser) {
+      if (activeUser?.userId) {
         const [progRes, subRes] = await Promise.all([
-          fetch(`${API_URL}/api/progress/${encodeURIComponent(activeUser)}`),
-          fetch(`${API_URL}/api/submissions/${encodeURIComponent(activeUser)}`),
+          fetch(`${API_URL}/api/progress/${encodeURIComponent(activeUser.userId)}`),
+          fetch(`${API_URL}/api/submissions/${encodeURIComponent(activeUser.userId)}`),
         ]);
         if (progRes.ok) setProgress(await progRes.json());
         if (subRes.ok) {
@@ -48,21 +59,51 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadData(userId);
-  }, [userId, loadData]);
+    loadData(user);
+  }, [user, loadData]);
 
-  function handleLogin(e) {
-    e.preventDefault();
-    const cleaned = handleInput.trim();
-    if (!cleaned) return;
-    localStorage.setItem('leetlingo_user', cleaned);
-    setUserId(cleaned);
-  }
+  useEffect(() => {
+    if (user || !GOOGLE_CLIENT_ID) return;
+
+    const initGoogle = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response) => {
+          const payload = decodeJwtPayload(response.credential);
+          const nextUser = {
+            userId: payload.email,
+            name: payload.name || payload.email,
+            picture: payload.picture || '',
+          };
+          localStorage.setItem('leetlingo_google_user', JSON.stringify(nextUser));
+          setUser(nextUser);
+        },
+      });
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'filled_black',
+        size: 'large',
+        shape: 'pill',
+        text: 'signin_with',
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      initGoogle();
+    } else {
+      const timer = setInterval(() => {
+        if (window.google?.accounts?.id) {
+          clearInterval(timer);
+          initGoogle();
+        }
+      }, 200);
+      return () => clearInterval(timer);
+    }
+  }, [user]);
 
   function handleLogout() {
-    localStorage.removeItem('leetlingo_user');
-    setUserId('');
-    setHandleInput('');
+    localStorage.removeItem('leetlingo_google_user');
+    setUser(null);
     setProgress(null);
     setSubmissions([]);
   }
@@ -73,12 +114,12 @@ export default function App() {
         <div className="logo">LEETLINGO</div>
         <div className="nav-links">
           <span>API: {apiStatus.toUpperCase()}</span>
-          {userId ? (
+          {user ? (
             <button className="btn-link" onClick={handleLogout}>
-              LOGOUT ({userId.toUpperCase()})
+              LOGOUT ({user.name.toUpperCase()})
             </button>
           ) : (
-            <span>NOT SIGNED IN</span>
+            <span>SIGN IN WITH GOOGLE</span>
           )}
         </div>
       </nav>
@@ -90,20 +131,21 @@ export default function App() {
           Vault, XP, Streak, and Global Leaderboard in real time.
         </p>
 
-        <form className="login-bar" onSubmit={handleLogin}>
-          <input
-            type="text"
-            placeholder="Enter your LeetLingo handle (e.g. karthik)"
-            value={handleInput}
-            onChange={(e) => setHandleInput(e.target.value)}
-          />
-          <button type="submit" className="btn btn-primary">
-            {userId ? 'SWITCH / SYNC' : 'LOGIN & SYNC'}
-          </button>
-        </form>
+        {!user && (
+          <div className="login-bar">
+            {GOOGLE_CLIENT_ID ? (
+              <div ref={googleBtnRef} />
+            ) : (
+              <p className="muted">
+                Set <code>VITE_GOOGLE_CLIENT_ID</code> in GitHub Repository Variables to enable
+                Google Sign-In.
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
-      {userId && (
+      {user && (
         <section className="stats-grid">
           <div className="stat-card">
             <span className="stat-label">TOTAL XP</span>
@@ -124,14 +166,14 @@ export default function App() {
         <div className="card">
           <div className="card-header">
             <h2>VAULT — SYNCED PROBLEMS</h2>
-            {userId && (
-              <button className="btn-link" onClick={() => loadData(userId)} disabled={loading}>
+            {user && (
+              <button className="btn-link" onClick={() => loadData(user)} disabled={loading}>
                 {loading ? 'SYNCING...' : 'REFRESH'}
               </button>
             )}
           </div>
-          {!userId ? (
-            <p className="muted">Sign in with your handle above to load your Vault.</p>
+          {!user ? (
+            <p className="muted">Sign in with Google above to load your Vault.</p>
           ) : submissions.length === 0 ? (
             <p className="muted">
               No problems in your Vault yet. Open any LeetCode problem and click SYNC TO LEETLINGO
