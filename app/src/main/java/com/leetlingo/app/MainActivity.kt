@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.BLACK)
         )
+        com.leetlingo.app.notifications.StreakReminderReceiver.scheduleDailyReminder(this)
         val prefs = getSharedPreferences("leetlingo_prefs", Context.MODE_PRIVATE)
         val alreadyOnboarded = prefs.getBoolean("has_completed_onboarding", false) ||
             FirebaseAuth.getInstance().currentUser != null

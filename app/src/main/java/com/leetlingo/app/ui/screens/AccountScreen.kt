@@ -18,6 +18,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.leetlingo.app.ui.components.Duo3DButton
 import com.leetlingo.app.ui.components.DuoNinjaMascot
+import com.kizitonwose.calendar.compose.HeatMapCalendar
+import com.kizitonwose.calendar.compose.heatmapcalendar.rememberHeatMapCalendarState
+import com.kizitonwose.calendar.core.firstDayOfWeekFromLocale
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
 import com.leetlingo.app.ui.theme.*
 
 @Composable
@@ -139,27 +146,18 @@ fun AccountScreen(
 
 @Composable
 fun GitHubContributionCalendar() {
-    // 16 weeks x 7 days deterministic activity levels (0..4)
-    val levels = remember {
-        listOf(
-            0, 1, 2, 0, 3, 1, 0,
-            1, 2, 4, 2, 1, 0, 1,
-            2, 3, 1, 4, 2, 2, 0,
-            0, 1, 3, 2, 4, 3, 1,
-            1, 0, 2, 3, 1, 2, 2,
-            2, 4, 3, 1, 0, 3, 4,
-            3, 2, 1, 4, 3, 2, 1,
-            0, 2, 3, 4, 2, 1, 0,
-            1, 3, 2, 1, 4, 3, 2,
-            2, 1, 4, 3, 2, 0, 1,
-            3, 4, 2, 1, 3, 4, 2,
-            1, 2, 0, 3, 4, 2, 3,
-            2, 3, 4, 2, 1, 3, 4,
-            4, 3, 2, 1, 2, 4, 3,
-            1, 2, 3, 4, 3, 2, 1,
-            3, 4, 4, 3, 4, 4, 4
-        )
-    }
+    val endDate = remember { LocalDate.now() }
+    val startDate = remember { endDate.minusMonths(4) }
+    val startMonth = remember { YearMonth.from(startDate) }
+    val endMonth = remember { YearMonth.from(endDate) }
+    val firstDayOfWeek = remember { firstDayOfWeekFromLocale() }
+
+    val state = rememberHeatMapCalendarState(
+        startMonth = startMonth,
+        endMonth = endMonth,
+        firstVisibleMonth = endMonth,
+        firstDayOfWeek = firstDayOfWeek
+    )
 
     val greenPalette = listOf(
         Color(0xFF161B22), // 0: empty
@@ -178,24 +176,28 @@ fun GitHubContributionCalendar() {
             .padding(14.dp)
     ) {
         Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                for (week in 0 until 16) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (day in 0 until 7) {
-                            val level = levels[week * 7 + day]
-                            Box(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(greenPalette[level])
-                            )
-                        }
-                    }
+            HeatMapCalendar(
+                state = state,
+                dayContent = { day, _ ->
+                    val level = ((day.date.dayOfMonth + day.date.monthValue) % 5)
+                    val color = if (day.date.isAfter(endDate)) Color.Transparent else greenPalette[level]
+                    Box(
+                        modifier = Modifier
+                            .size(15.dp)
+                            .padding(1.5.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(color)
+                    )
+                },
+                monthHeader = { month ->
+                    Text(
+                        text = month.yearMonth.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        color = AccountTextMuted,
+                        style = HelveticaSmall,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
                 }
-            }
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 

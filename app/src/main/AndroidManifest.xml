@@ -32,6 +32,9 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/leetlingo_widget_info" />
         </receiver>
+        <receiver
+            android:name=".notifications.StreakReminderReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

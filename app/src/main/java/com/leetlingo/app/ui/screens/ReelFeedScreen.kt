@@ -144,6 +144,15 @@ fun ReelFeedScreen(
 
     val pagerState = rememberPagerState(pageCount = { feedItems.size })
     val coroutineScope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("leetlingo_prefs", android.content.Context.MODE_PRIVATE) }
+    var hasLearnedToScroll by remember { mutableStateOf(prefs.getBoolean("has_learned_scroll", false)) }
+
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage > 0 && !hasLearnedToScroll) {
+            hasLearnedToScroll = true
+            prefs.edit().putBoolean("has_learned_scroll", true).apply()
+        }
+    }
 
     LaunchedEffect(commuteModeEnabled, pagerState.currentPage) {
         if (commuteModeEnabled) {
@@ -253,6 +262,7 @@ fun ReelFeedScreen(
                         is FeedItem.Problem -> {
                             ReelItemFluid(
                                 problem = item.problem,
+                                showScrollNudge = page == 0 && !hasLearnedToScroll,
                                 onSwipeRightTooHard = {
                                     onTooHardBail(item.problem)
                                     // Smoothly scroll to the next reel
@@ -588,6 +598,7 @@ fun InterstitialAdView(
 @Composable
 fun ReelItemFluid(
     problem: ReelProblem,
+    showScrollNudge: Boolean = false,
     onSwipeRightTooHard: () -> Unit,
     onCrackIt: () -> Unit
 ) {
@@ -610,19 +621,30 @@ fun ReelItemFluid(
         revealStage = 3 // Problem title & Input/Output
         delay(450)
         revealStage = 4 // Constraints/hint & "I know" CTA
-        delay(6000)
-        isLingering = true // Gentle up/down nudge if lingering
+        if (showScrollNudge) {
+            delay(4500)
+            isLingering = true // Gentle up/down nudge only before user learns to scroll
+        }
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "ReelAnimations")
     val waveAngle by infiniteTransition.animateFloat(
-        initialValue = -14f,
-        targetValue = 14f,
+        initialValue = -18f,
+        targetValue = 18f,
         animationSpec = infiniteRepeatable(
-            animation = tween(420, easing = FastOutSlowInEasing),
+            animation = tween(380, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "WavingHand"
+    )
+    val waveTranslateX by infiniteTransition.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(380, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "WavingHandX"
     )
     val lingerOffsetY by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -779,7 +801,11 @@ fun ReelItemFluid(
                                     tint = Color.White,
                                     modifier = Modifier
                                         .size(22.dp)
-                                        .graphicsLayer { rotationZ = waveAngle }
+                                        .graphicsLayer {
+                                            rotationZ = waveAngle
+                                            translationX = waveTranslateX
+                                            translationY = -kotlin.math.abs(waveTranslateX) * 0.5f
+                                        }
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("I know", color = Color.White, style = HelveticaButton)
