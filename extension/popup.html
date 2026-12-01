@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LeetLingo Sync</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <span class="brand">LEETLINGO</span>
+        <span class="badge">EXTENSION</span>
+      </header>
+
+      <section class="card" id="problem-card">
+        <div class="label">DETECTED PROBLEM</div>
+        <div class="problem-title" id="problem-title">Open a LeetCode problem page</div>
+        <div class="meta-row">
+          <span class="pill" id="problem-difficulty">UNKNOWN</span>
+          <span class="slug" id="problem-slug">-</span>
+        </div>
+      </section>
+
+      <section class="form">
+        <label class="field">
+          <span>USER HANDLE</span>
+          <input type="text" id="user-id" placeholder="e.g. karthik" />
+        </label>
+
+        <label class="field">
+          <span>PATTERN</span>
+          <select id="pattern">
+            <option value="Two Pointers">Two Pointers</option>
+            <option value="Sliding Window">Sliding Window</option>
+            <option value="Binary Search">Binary Search</option>
+            <option value="Dynamic Programming">Dynamic Programming</option>
+            <option value="Trees & Graphs">Trees & Graphs</option>
+            <option value="General">General</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>API URL</span>
+          <input type="text" id="api-url" value="http://localhost:4000" />
+        </label>
+
+        <button id="sync-btn" class="btn-primary">SYNC TO LEETLINGO</button>
+        <div id="status-msg" class="status"></div>
+      </section>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

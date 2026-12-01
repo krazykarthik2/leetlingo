@@ -1,0 +1,23 @@
+name: Extension CI
+
+on:
+  push:
+    branches: [main]
+    paths: ['extension/**', '.github/workflows/extension-ci.yml']
+  pull_request:
+    branches: [main]
+    paths: ['extension/**']
+
+jobs:
+  package-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate manifest.json
+        run: node -e "JSON.parse(require('fs').readFileSync('extension/manifest.json', 'utf8'))"
+      - name: Zip extension
+        run: cd extension && zip -r ../leetlingo-extension.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leetlingo-extension
+          path: leetlingo-extension.zip

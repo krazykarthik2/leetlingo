@@ -1,0 +1,115 @@
+import { Router } from 'express';
+import { UserProgress } from '../models/UserProgress.js';
+import { Submission } from '../models/Submission.js';
+
+const router = Router();
+
+router.get('/health', (_req, res) => {
+  res.json({ ok: true, service: 'leetlingo-backend', timestamp: new Date().toISOString() });
+});
+
+router.get('/progress/:userId', async (req, res) => {
+  try {
+    const progress = await UserProgress.findOne({ userId: req.params.userId });
+    if (!progress) {
+      return res.json({
+        userId: req.params.userId,
+        displayName: req.params.userId,
+        xp: 0,
+        streak: 0,
+        hearts: 5,
+        completedProblems: [],
+      });
+    }
+    return res.json(progress);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/progress/:userId/sync', async (req, res) => {
+  try {
+    const { displayName, xp, streak, hearts, completedProblems } = req.body;
+    const update = {};
+    if (displayName !== undefined) update.displayName = displayName;
+    if (xp !== undefined) update.xp = xp;
+    if (streak !== undefined) update.streak = streak;
+    if (hearts !== undefined) update.hearts = hearts;
+    if (Array.isArray(completedProblems)) {
+      update.$addToSet = { completedProblems: { $each: completedProblems } };
+    }
+
+    const { $addToSet, ...setFields } = update;
+    const queryUpdate = {};
+    if (Object.keys(setFields).length > 0) queryUpdate.$set = setFields;
+    if ($addToSet) queryUpdate.$addToSet = $addToSet;
+
+    const progress = await UserProgress.findOneAndUpdate(
+      { userId: req.params.userId },
+      queryUpdate,
+      { new: true, upsert: true }
+    );
+    return res.json(progress);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/submissions/:userId', async (req, res) => {
+  try {
+    const submissions = await Submission.find({ userId: req.params.userId })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    return res.json(submissions);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/submissions', async (req, res) => {
+  try {
+    const { userId, problemSlug, problemTitle, difficulty, pattern, status, source, notes } =
+      req.body;
+    if (!userId || !problemSlug || !problemTitle) {
+      return res.status(400).json({ error: 'userId, problemSlug, and problemTitle are required' });
+    }
+
+    const submission = await Submission.create({
+      userId,
+      problemSlug,
+      problemTitle,
+      difficulty: difficulty || 'Unknown',
+      pattern: pattern || 'General',
+      status: status || 'Accepted',
+      source: source || 'extension',
+      notes: notes || '',
+    });
+
+    await UserProgress.findOneAndUpdate(
+      { userId },
+      {
+        $inc: { xp: 25 },
+        $addToSet: { completedProblems: problemSlug },
+      },
+      { upsert: true }
+    );
+
+    return res.status(201).json(submission);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/leaderboard', async (_req, res) => {
+  try {
+    const top = await UserProgress.find({})
+      .sort({ xp: -1 })
+      .limit(20)
+      .select('userId displayName xp streak completedProblems');
+    return res.json(top);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+export default router;
