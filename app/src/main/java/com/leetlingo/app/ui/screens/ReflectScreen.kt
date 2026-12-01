@@ -1,9 +1,16 @@
 package com.leetlingo.app.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -11,14 +18,18 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.leetlingo.app.data.model.WeaknessProfile
@@ -482,33 +493,53 @@ fun GapAttackPhaseFlow(
                 }
 
                 GapAttackPhase.PHASE_5_PATCH_CODE -> {
-                    var pseudoInput by remember { mutableStateOf("") }
+                    var textFieldValue by remember { mutableStateOf(TextFieldValue("")) }
                     var feedback by remember { mutableStateOf<String?>(null) }
+                    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                    val accessoryKeys = listOf("[]", "{}", "->", "==", "!=", "O(n)", "for ", "if ")
+
+                    val speechLauncher = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        if (result.resultCode == Activity.RESULT_OK) {
+                            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                            if (!spoken.isNullOrBlank()) {
+                                val updated = if (textFieldValue.text.isBlank()) spoken else "${textFieldValue.text} $spoken"
+                                textFieldValue = TextFieldValue(text = updated, selection = TextRange(updated.length))
+                            }
+                        }
+                    }
 
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .consumeWindowInsets(PaddingValues(bottom = 80.dp))
+                            .imePadding(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
-                            DuoNinjaMascot(
-                                mood = "HAPPY",
-                                dialogText = drill.patchPrompt
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            if (!isImeVisible) {
+                                DuoNinjaMascot(
+                                    mood = "HAPPY",
+                                    dialogText = drill.patchPrompt
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
 
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(170.dp)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
                                     .background(theme.cardBackground)
-                                    .border(2.dp, theme.border, RoundedCornerShape(18.dp))
-                                    .padding(12.dp)
+                                    .border(2.dp, theme.border, RoundedCornerShape(16.dp))
+                                    .padding(10.dp)
                             ) {
                                 TextField(
-                                    value = pseudoInput,
-                                    onValueChange = { pseudoInput = it },
+                                    value = textFieldValue,
+                                    onValueChange = { textFieldValue = it },
                                     modifier = Modifier.fillMaxSize(),
+                                    visualTransformation = remember { ConceptHighlightTransformation(ReflectRed) },
                                     placeholder = { Text("Draft your logic here...", color = theme.textMuted) },
                                     colors = TextFieldDefaults.colors(
                                         focusedContainerColor = theme.cardBackground,
@@ -521,7 +552,7 @@ fun GapAttackPhaseFlow(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
                             // Quick-fill hint chip
                             Box(
@@ -529,33 +560,98 @@ fun GapAttackPhaseFlow(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(theme.surfaceHighlight)
                                     .border(1.dp, theme.border, RoundedCornerShape(10.dp))
-                                    .clickable { pseudoInput = drill.patchHint }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .clickable {
+                                        textFieldValue = TextFieldValue(
+                                            text = drill.patchHint,
+                                            selection = TextRange(drill.patchHint.length)
+                                        )
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text("Tap to autofill hint", color = theme.textSecondary, style = HelveticaSmall)
                             }
 
                             feedback?.let {
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(it, color = VaultYellowDark, style = HelveticaSmall)
                             }
                         }
 
-                        Duo3DButton(
-                            text = "Patch Leak",
-                            buttonColor = ReflectRed,
-                            shadowColor = ReflectRedDark,
-                            enabled = pseudoInput.isNotBlank(),
-                            onClick = {
-                                val lower = pseudoInput.lowercase()
-                                val hits = drill.patchKeywords.count { lower.contains(it) }
-                                if (hits >= 2 || pseudoInput.length > 15) {
-                                    onPhaseChange(GapAttackPhase.PHASE_COMPLETE)
-                                } else {
-                                    feedback = "Hint: ${drill.patchHint}"
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(top = 8.dp, bottom = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(ReflectRed)
+                                        .clickable {
+                                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your logic...")
+                                            }
+                                            try {
+                                                speechLauncher.launch(intent)
+                                            } catch (_: Exception) { }
+                                        }
+                                        .padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Mic,
+                                            contentDescription = "Speak Logic",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Speak", color = Color.White, style = HelveticaSmall)
+                                    }
+                                }
+
+                                accessoryKeys.forEach { key ->
+                                    Box(
+                                        modifier = Modifier
+                                            .height(44.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(theme.surfaceHighlight)
+                                            .border(1.dp, theme.border, RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                val curText = textFieldValue.text
+                                                val cursor = textFieldValue.selection.end.coerceIn(0, curText.length)
+                                                val newText = curText.substring(0, cursor) + key + curText.substring(cursor)
+                                                textFieldValue = TextFieldValue(text = newText, selection = TextRange(cursor + key.length))
+                                            }
+                                            .padding(horizontal = 12.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(key.trim(), color = theme.textPrimary, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
-                        )
+
+                            Duo3DButton(
+                                text = "Patch Leak",
+                                buttonColor = ReflectRed,
+                                shadowColor = ReflectRedDark,
+                                enabled = textFieldValue.text.isNotBlank(),
+                                onClick = {
+                                    val lower = textFieldValue.text.lowercase()
+                                    val hits = drill.patchKeywords.count { lower.contains(it) }
+                                    if (hits >= 2 || textFieldValue.text.length > 15) {
+                                        onPhaseChange(GapAttackPhase.PHASE_COMPLETE)
+                                    } else {
+                                        feedback = "Hint: ${drill.patchHint}"
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
 
