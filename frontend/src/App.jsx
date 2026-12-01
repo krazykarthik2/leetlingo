@@ -114,10 +114,6 @@ export default function App() {
             <span className="stat-value">{progress?.streak ?? 0} DAYS</span>
           </div>
           <div className="stat-card">
-            <span className="stat-label">HEARTS</span>
-            <span className="stat-value">{progress?.hearts ?? 5}</span>
-          </div>
-          <div className="stat-card">
             <span className="stat-label">VAULT SOLVES</span>
             <span className="stat-value">{submissions.length}</span>
           </div>
