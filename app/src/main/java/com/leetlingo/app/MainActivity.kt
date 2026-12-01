@@ -4,10 +4,10 @@ import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.leetlingo.app.ui.screens.LeetLingoMainScreen
 import com.leetlingo.app.ui.screens.OnboardingScreen
@@ -15,9 +15,10 @@ import com.leetlingo.app.ui.screens.OnboardingScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.BLACK)
-        )
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.BLACK
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false
         com.leetlingo.app.notifications.StreakReminderReceiver.scheduleDailyReminder(this)
         val prefs = getSharedPreferences("leetlingo_prefs", Context.MODE_PRIVATE)
         val alreadyOnboarded = prefs.getBoolean("has_completed_onboarding", false) ||
