@@ -764,7 +764,7 @@ fun ReelItemFluid(
                     ) {
                         Column {
                             Text(
-                                "${problem.id}  •  ${problem.title}",
+                                problem.title,
                                 color = theme.textPrimary,
                                 style = HelveticaTitle
                             )
