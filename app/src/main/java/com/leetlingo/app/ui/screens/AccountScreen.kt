@@ -43,10 +43,18 @@ fun AccountScreen(
     onOpenSettings: () -> Unit
 ) {
     var showSettings by remember { mutableStateOf(false) }
+    var showInviteScreen by remember { mutableStateOf(false) }
 
     if (showSettings) {
         SettingsScreen(
             onBack = { showSettings = false }
+        )
+        return
+    }
+
+    if (showInviteScreen) {
+        InviteFriendsScreen(
+            onBack = { showInviteScreen = false }
         )
         return
     }
@@ -144,7 +152,7 @@ fun AccountScreen(
             // Friends Strip (sorted by most questions solved, leftmost = highest)
             Text("Friends", color = AccountTextMuted, style = HelveticaSmall)
             Spacer(modifier = Modifier.height(8.dp))
-            FriendsHorizontalStrip()
+            FriendsHorizontalStrip(onInviteClick = { showInviteScreen = true })
         }
 
         Duo3DButton(
@@ -246,19 +254,19 @@ data class FriendProfile(
     val name: String,
     val initials: String,
     val solvedCount: Int,
+    val solvedLastWeek: Int,
     val avatarColor: Color
 )
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FriendsHorizontalStrip() {
-    val context = androidx.compose.ui.platform.LocalContext.current
+fun FriendsHorizontalStrip(onInviteClick: () -> Unit) {
     val friends = remember {
         listOf(
-            FriendProfile("Aarav", "AA", 142, AscendGreen),
-            FriendProfile("Riya", "RI", 98, ReelBlue),
-            FriendProfile("Kabir", "KA", 64, VaultYellowDark),
-            FriendProfile("Meera", "ME", 31, ReflectRed)
+            FriendProfile("Aarav", "AA", 142, 24, AscendGreen),
+            FriendProfile("Riya", "RI", 98, 19, ReelBlue),
+            FriendProfile("Kabir", "KA", 64, 12, VaultYellowDark),
+            FriendProfile("Meera", "ME", 31, 7, ReflectRed)
         ).sortedByDescending { it.solvedCount }
     }
     var selectedFriend by remember { mutableStateOf<FriendProfile?>(null) }
@@ -292,6 +300,7 @@ fun FriendsHorizontalStrip() {
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(friend.name, color = AccountTextWhite, style = HelveticaSmall)
+                    Text("${friend.solvedLastWeek}/wk", color = AscendGreen, style = HelveticaSmall)
                 }
             }
 
@@ -301,12 +310,7 @@ fun FriendsHorizontalStrip() {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            val intent = Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
-                            try {
-                                context.startActivity(intent)
-                            } catch (_: Exception) { }
-                        }
+                        .clickable { onInviteClick() }
                         .padding(4.dp)
                 ) {
                     Box(
@@ -370,6 +374,121 @@ fun FriendsHorizontalStrip() {
                 }
             }
         }
+    }
+}
+
+data class ContactInviteItem(
+    val contactName: String,
+    val username: String?, // null if not on LeetLingo yet
+    val solvedLastWeek: Int
+)
+
+@Composable
+fun InviteFriendsScreen(onBack: () -> Unit) {
+    val contacts = remember {
+        listOf(
+            ContactInviteItem("Rohan Sharma", "@rohan_codes", 21),
+            ContactInviteItem("Ananya Verma", "@ananya_dp", 16),
+            ContactInviteItem("Vikram Patel", null, 0),
+            ContactInviteItem("Sneha Nair", "@sneha_trees", 11),
+            ContactInviteItem("Arjun Mehta", null, 0)
+        )
+    }
+    var sentActions by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AccountBlack)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = AccountTextWhite,
+                    modifier = Modifier.size(26.dp).clickable { onBack() }
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text("Invite Friends", color = AccountTextWhite, style = HelveticaTitle)
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                contacts.forEach { contact ->
+                    val isDone = contact.contactName in sentActions
+                    val hasAccount = contact.username != null
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AccountCardBlack)
+                            .border(1.dp, AccountBorderGray, RoundedCornerShape(16.dp))
+                            .padding(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(contact.contactName, color = AccountTextWhite, style = HelveticaSubtitle)
+                                if (hasAccount) {
+                                    Text(
+                                        "${contact.username}  •  ${contact.solvedLastWeek} solved last week",
+                                        color = AscendGreen,
+                                        style = HelveticaSmall
+                                    )
+                                } else {
+                                    Text("Not on LeetLingo yet", color = AccountTextMuted, style = HelveticaSmall)
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        when {
+                                            isDone -> Color(0xFF1E1E1E)
+                                            hasAccount -> AscendGreen
+                                            else -> ReelBlue
+                                        }
+                                    )
+                                    .clickable {
+                                        sentActions = sentActions + contact.contactName
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        isDone && hasAccount -> "Requested"
+                                        isDone -> "Invited"
+                                        hasAccount -> "Friend Request"
+                                        else -> "Invite"
+                                    },
+                                    color = if (isDone) AccountTextMuted else AccountBlack,
+                                    style = HelveticaSmall
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Duo3DButton(
+            text = "Done",
+            buttonColor = AccountTextWhite,
+            shadowColor = Color(0xFFCCCCCC),
+            textColor = AccountBlack,
+            onClick = onBack
+        )
     }
 }
 
