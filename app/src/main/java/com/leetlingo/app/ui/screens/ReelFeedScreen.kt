@@ -1,6 +1,11 @@
 package com.leetlingo.app.ui.screens
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -17,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material.icons.filled.WorkspacePremium
@@ -32,9 +38,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -1012,6 +1020,22 @@ fun L2PseudoViewDuo(
 ) {
     val theme = getAppThemeColors()
     val accessoryKeys = listOf("[]", "{}", "->", "==", "!=", "O(n)", "for ", "if ")
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(text = pseudoText, selection = TextRange(pseudoText.length)))
+    }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                val updated = if (textFieldValue.text.isBlank()) spoken else "${textFieldValue.text} $spoken"
+                textFieldValue = TextFieldValue(text = updated, selection = TextRange(updated.length))
+                onPseudoChange(updated)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1055,8 +1079,11 @@ fun L2PseudoViewDuo(
                     .padding(12.dp)
             ) {
                 TextField(
-                    value = pseudoText,
-                    onValueChange = onPseudoChange,
+                    value = textFieldValue,
+                    onValueChange = { newVal ->
+                        textFieldValue = newVal
+                        onPseudoChange(newVal.text)
+                    },
                     modifier = Modifier.fillMaxSize(),
                     visualTransformation = remember { ConceptHighlightTransformation(ReelBlue) },
                     placeholder = { Text("e.g. initialize map seen, iterate nums, check complement in map...", color = theme.textMuted) },
@@ -1091,21 +1118,53 @@ fun L2PseudoViewDuo(
         }
 
         Column {
-            // Slim Accessory Bar riding cleanly above keyboard
+            // Slim Accessory Bar riding cleanly above keyboard (with Mic + quick tokens)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
                     .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(ReelBlue.copy(alpha = 0.18f))
+                        .border(1.dp, ReelBlue, RoundedCornerShape(8.dp))
+                        .clickable {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your pseudo-code...")
+                            }
+                            try {
+                                speechLauncher.launch(intent)
+                            } catch (_: Exception) { }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Mic,
+                        contentDescription = "Speak Pseudo-Code",
+                        tint = ReelBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
                 accessoryKeys.forEach { key ->
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(theme.surfaceHighlight)
                             .border(1.dp, theme.border, RoundedCornerShape(8.dp))
-                            .clickable { onPseudoChange(pseudoText + key) }
+                            .clickable {
+                                val curText = textFieldValue.text
+                                val cursor = textFieldValue.selection.end.coerceIn(0, curText.length)
+                                val newText = curText.substring(0, cursor) + key + curText.substring(cursor)
+                                val newCursor = cursor + key.length
+                                textFieldValue = TextFieldValue(text = newText, selection = TextRange(newCursor))
+                                onPseudoChange(newText)
+                            }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(key.trim(), color = theme.textPrimary, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold)

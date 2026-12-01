@@ -29,8 +29,9 @@ import com.leetlingo.app.ui.theme.*
 
 @Composable
 fun AccountScreen(
-    streakCount: Int = 7,
+    streakCount: Int = 0,
     streakActiveToday: Boolean = false,
+    conqueredCount: Int = 0,
     onOpenSettings: () -> Unit
 ) {
     var showSettings by remember { mutableStateOf(false) }
@@ -117,7 +118,7 @@ fun AccountScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("47 Conquered", color = AscendGreen, style = HelveticaSubtitle)
+                            Text("$conqueredCount Conquered", color = AscendGreen, style = HelveticaSubtitle)
                         }
                     }
                 }
@@ -146,6 +147,8 @@ fun AccountScreen(
 
 @Composable
 fun GitHubContributionCalendar() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("leetlingo_prefs", android.content.Context.MODE_PRIVATE) }
     val endDate = remember { LocalDate.now() }
     val startDate = remember { endDate.minusMonths(4) }
     val startMonth = remember { YearMonth.from(startDate) }
@@ -179,7 +182,8 @@ fun GitHubContributionCalendar() {
             HeatMapCalendar(
                 state = state,
                 dayContent = { day, _ ->
-                    val level = ((day.date.dayOfMonth + day.date.monthValue) % 5)
+                    val count = prefs.getInt("activity_${day.date.toEpochDay()}", 0)
+                    val level = count.coerceIn(0, 4)
                     val color = if (day.date.isAfter(endDate)) Color.Transparent else greenPalette[level]
                     Box(
                         modifier = Modifier

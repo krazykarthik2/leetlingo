@@ -50,13 +50,28 @@ fun LeetLingoMainScreen() {
     var currentTab by remember { mutableStateOf(AppTab.REEL) }
     val vaultItems = remember { mutableStateListOf<VaultItem>() }
 
-    var streakCount by remember { mutableIntStateOf(7) }
-    var streakActiveToday by remember { mutableStateOf(false) }
+    val prefs = remember { context.getSharedPreferences("leetlingo_prefs", android.content.Context.MODE_PRIVATE) }
+    val todayEpoch = remember { java.time.LocalDate.now().toEpochDay() }
+    val lastActiveEpoch = remember { prefs.getLong("last_active_epoch_day", -1L) }
+
+    var streakCount by remember {
+        val saved = prefs.getInt("streak_count", 0)
+        val validStreak = if (lastActiveEpoch == todayEpoch || lastActiveEpoch == todayEpoch - 1) saved else 0
+        mutableIntStateOf(validStreak)
+    }
+    var streakActiveToday by remember { mutableStateOf(lastActiveEpoch == todayEpoch) }
 
     val completeDailyAction = {
+        val prevCount = prefs.getInt("activity_$todayEpoch", 0)
+        prefs.edit().putInt("activity_$todayEpoch", prevCount + 1).apply()
         if (!streakActiveToday) {
             streakActiveToday = true
             streakCount += 1
+            prefs.edit()
+                .putInt("streak_count", streakCount)
+                .putLong("last_active_epoch_day", todayEpoch)
+                .putBoolean("streak_active_today", true)
+                .apply()
         }
     }
 
@@ -144,6 +159,7 @@ fun LeetLingoMainScreen() {
                 AppTab.ACCOUNT -> AccountScreen(
                     streakCount = streakCount,
                     streakActiveToday = streakActiveToday,
+                    conqueredCount = vaultItems.size,
                     onOpenSettings = {}
                 )
             }
