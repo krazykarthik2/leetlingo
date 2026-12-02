@@ -5,24 +5,48 @@ import { Reel } from '../models/Reel.js';
 
 const router = Router();
 
+async function computeStreak(userId) {
+  const subs = await Submission.find({ userId }).select('createdAt').lean();
+  if (subs.length === 0) return 0;
+
+  const days = new Set(
+    subs.map((s) => new Date(s.createdAt).toISOString().slice(0, 10))
+  );
+  const today = new Date();
+  let streak = 0;
+  let offset = days.has(today.toISOString().slice(0, 10)) ? 0 : 1;
+
+  while (true) {
+    const d = new Date(today);
+    d.setUTCDate(d.getUTCDate() - offset);
+    if (!days.has(d.toISOString().slice(0, 10))) break;
+    streak++;
+    offset++;
+  }
+  return streak;
+}
+
 router.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'leetlingo-backend', timestamp: new Date().toISOString() });
 });
 
 router.get('/progress/:userId', async (req, res) => {
   try {
-    const progress = await UserProgress.findOne({ userId: req.params.userId });
+    const [progress, streak] = await Promise.all([
+      UserProgress.findOne({ userId: req.params.userId }).lean(),
+      computeStreak(req.params.userId),
+    ]);
     if (!progress) {
       return res.json({
         userId: req.params.userId,
         displayName: req.params.userId,
         xp: 0,
-        streak: 0,
+        streak,
         hearts: 5,
         completedProblems: [],
       });
     }
-    return res.json(progress);
+    return res.json({ ...progress, streak });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
