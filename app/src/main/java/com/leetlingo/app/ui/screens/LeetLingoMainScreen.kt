@@ -1,5 +1,9 @@
 package com.leetlingo.app.ui.screens
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -191,10 +195,11 @@ fun LeetLingoMainScreen() {
                                 memoryState = MemoryState.FRESH
                             )
                         )
-                        val syncUser = prefs.getString("user_email", null)
+                        val syncUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email
+                            ?: prefs.getString("user_email", null)
                             ?: prefs.getString("profile_name", "karthik")
                             ?: "karthik"
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        CoroutineScope(Dispatchers.IO).launch {
                             com.leetlingo.app.network.BackendSyncClient.submitVaultSolve(
                                 userId = syncUser,
                                 problemSlug = problem.leetCodeSlug,
@@ -204,7 +209,20 @@ fun LeetLingoMainScreen() {
                             )
                         }
                     },
-                    onTooHardBail = {}
+                    onTooHardBail = { problem ->
+                        val syncUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email
+                            ?: prefs.getString("user_email", null)
+                            ?: prefs.getString("profile_name", "karthik")
+                            ?: "karthik"
+                        CoroutineScope(Dispatchers.IO).launch {
+                            com.leetlingo.app.network.BackendSyncClient.recordBail(
+                                userId = syncUser,
+                                problemSlug = problem.leetCodeSlug,
+                                problemTitle = problem.title,
+                                topic = problem.topic
+                            )
+                        }
+                    }
                 )
 
                 AppTab.REFLECT -> ReflectScreen(

@@ -187,6 +187,68 @@ router.post('/concepts', async (req, res) => {
   }
 });
 
+router.get('/weaknesses/:userId', async (req, res) => {
+  try {
+    const userId = req.params.userId;
+    const [bails, subs] = await Promise.all([
+      UserProgress.db.collection('bails').find({ userId }).toArray(),
+      Submission.find({ userId }).lean(),
+    ]);
+
+    const topicMap = new Map();
+    for (const b of bails) {
+      const name = b.topic || 'General';
+      const entry = topicMap.get(name) || { name, attempted: 0, won: 0 };
+      entry.attempted += 1;
+      topicMap.set(name, entry);
+    }
+    for (const s of subs) {
+      const name = s.pattern || 'General';
+      if (!topicMap.has(name)) continue;
+      const entry = topicMap.get(name);
+      entry.attempted += 1;
+      entry.won += 1;
+    }
+
+    const topics = Array.from(topicMap.values())
+      .map((t) => {
+        const masteryScore = t.attempted > 0 ? Math.round((t.won / t.attempted) * 100) : 0;
+        return { ...t, masteryScore, isBiggestBleed: false };
+      })
+      .sort((a, b) => a.masteryScore - b.masteryScore);
+
+    if (topics.length > 0) topics[0].isBiggestBleed = true;
+
+    const summary =
+      topics.length === 0
+        ? "Tap 'I don't know yet' on any Reel to track weak topics here."
+        : `Biggest bleed: ${topics[0].name} (${topics[0].masteryScore}% mastery across ${topics[0].attempted} attempts).`;
+
+    return res.json({ topics, summary });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/bail', async (req, res) => {
+  try {
+    const { userId, problemSlug, problemTitle, topic } = req.body;
+    if (!userId || !topic) {
+      return res.status(400).json({ error: 'userId and topic are required' });
+    }
+    await UserProgress.db.collection('bails').insertOne({
+      userId,
+      problemSlug: problemSlug || '',
+      problemTitle: problemTitle || '',
+      topic,
+      createdAt: new Date(),
+    });
+    return res.status(201).json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 router.get('/weaknesses', async (_req, res) => {
   try {
     const doc = await UserProgress.db.collection('weaknesses').findOne({ _id: 'default' });

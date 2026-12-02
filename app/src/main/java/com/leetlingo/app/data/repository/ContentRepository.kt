@@ -92,8 +92,9 @@ class ContentRepository(private val context: Context) {
         return list
     }
 
-    fun loadWeaknessProfile(): WeaknessProfile {
-        val jsonString = runBlocking { BackendSyncClient.fetchWeaknesses() } ?: return WeaknessProfile(emptyList(), "")
+    fun loadWeaknessProfile(userId: String = "karthik"): WeaknessProfile {
+        val jsonString = runBlocking { BackendSyncClient.fetchWeaknesses(userId) }
+            ?: return WeaknessProfile(emptyList(), "Tap 'I don't know yet' on any Reel to track weak topics here.")
         val obj = JSONObject(jsonString)
         val topicsArray = obj.getJSONArray("topics")
         val topics = mutableListOf<WeaknessTopic>()
