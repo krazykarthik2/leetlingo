@@ -191,6 +191,18 @@ fun LeetLingoMainScreen() {
                                 memoryState = MemoryState.FRESH
                             )
                         )
+                        val syncUser = prefs.getString("user_email", null)
+                            ?: prefs.getString("profile_name", "karthik")
+                            ?: "karthik"
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            com.leetlingo.app.network.BackendSyncClient.submitVaultSolve(
+                                userId = syncUser,
+                                problemSlug = problem.leetCodeSlug,
+                                problemTitle = problem.title,
+                                difficulty = problem.difficulty,
+                                pattern = problem.topic
+                            )
+                        }
                     },
                     onTooHardBail = {}
                 )

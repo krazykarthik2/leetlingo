@@ -37,6 +37,35 @@ object BackendSyncClient {
         }.getOrDefault(false)
     }
 
+    suspend fun submitVaultSolve(
+        userId: String,
+        problemSlug: String,
+        problemTitle: String,
+        difficulty: String,
+        pattern: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = URL("$BASE_URL/api/submissions")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+                connectTimeout = 10_000
+                readTimeout = 10_000
+            }
+            val body = JSONObject().apply {
+                put("userId", userId)
+                put("problemSlug", problemSlug)
+                put("problemTitle", problemTitle)
+                put("difficulty", difficulty)
+                put("pattern", pattern)
+                put("source", "android")
+            }
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            conn.responseCode in 200..299
+        }.getOrDefault(false)
+    }
+
     suspend fun fetchReels(): String? = fetchGet("/api/reels")
 
     suspend fun fetchConcepts(): String? = fetchGet("/api/concepts")
@@ -61,6 +90,35 @@ object BackendSyncClient {
                 put("userId", userId)
                 put("leetCodeSlug", leetCodeSlug)
                 put("problemTitle", problemTitle)
+            }
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            conn.responseCode in 200..299
+        }.getOrDefault(false)
+    }
+
+    suspend fun submitVaultSolve(
+        userId: String,
+        problemSlug: String,
+        problemTitle: String,
+        difficulty: String,
+        pattern: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = URL("$BASE_URL/api/submissions")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+                connectTimeout = 10_000
+                readTimeout = 10_000
+            }
+            val body = JSONObject().apply {
+                put("userId", userId)
+                put("problemSlug", problemSlug)
+                put("problemTitle", problemTitle)
+                put("difficulty", difficulty)
+                put("pattern", pattern)
+                put("source", "android")
             }
             conn.outputStream.use { it.write(body.toString().toByteArray()) }
             conn.responseCode in 200..299
