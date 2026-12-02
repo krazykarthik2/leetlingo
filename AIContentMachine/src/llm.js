@@ -1,27 +1,33 @@
-const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://localhost:11434').replace(/\/$/, '');
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'ministral-3:3b';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-export async function generateJsonWithLlm(prompt, systemPrompt = '') {
-  const res = await fetch(`${OLLAMA_URL}/api/generate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: OLLAMA_MODEL,
-      system: systemPrompt,
-      prompt,
-      format: 'json',
-      stream: false,
-      options: {
-        temperature: 0.3,
-      },
-    }),
-  });
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PY_SCRIPT = path.resolve(__dirname, 'llm_hf.py');
 
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`Ollama error (${res.status}) for model ${OLLAMA_MODEL}: ${body}`);
+export async function generateJsonWithLlm(prompt, systemPrompt = '', modelConfig = {}) {
+  const result = spawnSync(
+    'uv',
+    ['run', '--with', 'llama-cpp-python', '--with', 'huggingface_hub', 'python', PY_SCRIPT],
+    {
+      input: JSON.stringify({
+        prompt,
+        systemPrompt,
+        repoId: modelConfig.repoId,
+        filename: modelConfig.filename,
+      }),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'inherit'],
+      maxBuffer: 10 * 1024 * 1024,
+    }
+  );
+
+  if (result.error) {
+    throw new Error(`Failed to run uv: ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    throw new Error(`uv exited with ${result.status}: ${result.stderr || ''}`);
   }
 
-  const data = await res.json();
-  return JSON.parse(data.response);
+  return JSON.parse((result.stdout || '').trim());
 }

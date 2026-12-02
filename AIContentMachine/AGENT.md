@@ -5,15 +5,12 @@ You are the **LeetLingo Content Machine Agent**. Your job is to autonomously scr
 ---
 
 ## 1. Environment & Model
-- **LLM**: `ministral-3:3b` via Ollama (`http://localhost:11434/api/generate`)
+- **LLM**: `ministral-3:3b` via **llama.cpp** (`llama-server` OpenAI-compatible endpoint at `http://localhost:8080/v1/chat/completions`)
 - **Env overrides**:
-  - `OLLAMA_URL` (default: `http://localhost:11434`)
-  - `OLLAMA_MODEL` (default: `ministral-3:3b`)
+  - `LLM_URL` (default: `http://localhost:8080/v1/chat/completions`)
+  - `LLM_MODEL` (default: `ministral-3:3b`)
   - `CONTENT_FORMAT` (default: `algorithmic`, or any format from `CONTENT_FORMATS.md`)
-- **Prerequisite**: Ensure Ollama is running and `ministral-3:3b` is pulled:
-  ```bash
-  ollama pull ministral-3:3b
-  ```
+- **Prerequisite**: Start `llama-server` with your `ministral-3:3b` GGUF model on port `8080`.
 
 ---
 

@@ -73,7 +73,17 @@ Approve (approved: true, score >= 80) only if the optimal option is truly optima
 Reel JSON:
 ${JSON.stringify(reel, null, 2)}`;
 
-  const verdict = await generateJsonWithLlm(prompt, systemPrompt);
+  let verdict = await generateJsonWithLlm(prompt, systemPrompt);
+  if (verdict.approved === undefined && verdict.score === undefined) {
+    verdict = await generateJsonWithLlm(prompt, systemPrompt);
+  }
+  if (verdict.approved === undefined && verdict.score === undefined) {
+    return {
+      approved: false,
+      score: 0,
+      critique: 'LLM judge returned an empty verdict; cannot approve unjudged content.',
+    };
+  }
   return {
     approved: Boolean(verdict.approved) && Number(verdict.score || 0) >= 80,
     score: Number(verdict.score || 0),
