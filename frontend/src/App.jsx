@@ -1,28 +1,41 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/$/, '');
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
-function decodeJwtPayload(token) {
-  const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-  return JSON.parse(atob(base64));
-}
+const firebaseApp = initializeApp({
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyBqFUOgE-kn3lDAGUCd68G_I7vcMbCOzSE',
+  authDomain: 'leetlingo-5d54e.firebaseapp.com',
+  projectId: 'leetlingo-5d54e',
+});
+
+const auth = getAuth(firebaseApp);
+const googleProvider = new GoogleAuthProvider();
 
 export default function App() {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('leetlingo_google_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
+  const [authError, setAuthError] = useState('');
   const [apiStatus, setApiStatus] = useState('checking');
   const [progress, setProgress] = useState(null);
   const [submissions, setSubmissions] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(false);
-  const googleBtnRef = useRef(null);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      if (fbUser) {
+        setUser({
+          userId: fbUser.email || fbUser.uid,
+          name: fbUser.displayName || fbUser.email || 'User',
+          picture: fbUser.photoURL || '',
+        });
+      } else {
+        setUser(null);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   const loadData = useCallback(async (activeUser) => {
     setLoading(true);
@@ -62,48 +75,17 @@ export default function App() {
     loadData(user);
   }, [user, loadData]);
 
-  useEffect(() => {
-    if (user || !GOOGLE_CLIENT_ID) return;
-
-    const initGoogle = () => {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: (response) => {
-          const payload = decodeJwtPayload(response.credential);
-          const nextUser = {
-            userId: payload.email,
-            name: payload.name || payload.email,
-            picture: payload.picture || '',
-          };
-          localStorage.setItem('leetlingo_google_user', JSON.stringify(nextUser));
-          setUser(nextUser);
-        },
-      });
-      window.google.accounts.id.renderButton(googleBtnRef.current, {
-        theme: 'filled_black',
-        size: 'large',
-        shape: 'pill',
-        text: 'signin_with',
-      });
-    };
-
-    if (window.google?.accounts?.id) {
-      initGoogle();
-    } else {
-      const timer = setInterval(() => {
-        if (window.google?.accounts?.id) {
-          clearInterval(timer);
-          initGoogle();
-        }
-      }, 200);
-      return () => clearInterval(timer);
+  async function handleGoogleLogin() {
+    setAuthError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(err.message);
     }
-  }, [user]);
+  }
 
-  function handleLogout() {
-    localStorage.removeItem('leetlingo_google_user');
-    setUser(null);
+  async function handleLogout() {
+    await signOut(auth);
     setProgress(null);
     setSubmissions([]);
   }
@@ -133,14 +115,10 @@ export default function App() {
 
         {!user && (
           <div className="login-bar">
-            {GOOGLE_CLIENT_ID ? (
-              <div ref={googleBtnRef} />
-            ) : (
-              <p className="muted">
-                Set <code>VITE_GOOGLE_CLIENT_ID</code> in GitHub Repository Variables to enable
-                Google Sign-In.
-              </p>
-            )}
+            <button className="btn btn-primary" onClick={handleGoogleLogin}>
+              SIGN IN WITH GOOGLE
+            </button>
+            {authError && <p className="muted">{authError}</p>}
           </div>
         )}
       </section>
