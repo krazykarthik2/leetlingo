@@ -21,3 +21,11 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npm run check
+
+  deploy-render:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify-backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        run: curl -fsS -X POST "https://api.render.com/deploy/srv-dc7h3pmi0phs73bld040?key=lwVYan4MvlU"
