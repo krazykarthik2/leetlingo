@@ -43,6 +43,30 @@ object BackendSyncClient {
 
     suspend fun fetchWeaknesses(): String? = fetchGet("/api/weaknesses")
 
+    suspend fun openOnLaptop(
+        userId: String,
+        leetCodeSlug: String,
+        problemTitle: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = URL("$BASE_URL/api/open-on-laptop")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+                connectTimeout = 10_000
+                readTimeout = 10_000
+            }
+            val body = JSONObject().apply {
+                put("userId", userId)
+                put("leetCodeSlug", leetCodeSlug)
+                put("problemTitle", problemTitle)
+            }
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            conn.responseCode in 200..299
+        }.getOrDefault(false)
+    }
+
     private suspend fun fetchGet(path: String): String? = withContext(Dispatchers.IO) {
         runCatching {
             val url = URL("$BASE_URL$path")

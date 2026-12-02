@@ -75,6 +75,23 @@ export default function App() {
     loadData(user);
   }, [user, loadData]);
 
+  useEffect(() => {
+    if (!user?.userId) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_URL}/api/open-on-laptop/${encodeURIComponent(user.userId)}`);
+        if (!res.ok) return;
+        const item = await res.json();
+        if (item?.leetCodeSlug) {
+          window.open(`https://leetcode.com/problems/${item.leetCodeSlug}/`, '_blank', 'noopener');
+        }
+      } catch {
+        // ignore polling errors
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [user]);
+
   async function handleGoogleLogin() {
     setAuthError('');
     try {
@@ -167,7 +184,19 @@ export default function App() {
                       {item.pattern || 'General'} · {item.source?.toUpperCase() || 'EXTENSION'}
                     </div>
                   </div>
-                  <span className="pill">{(item.difficulty || 'Unknown').toUpperCase()}</span>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    {item.problemSlug && (
+                      <a
+                        className="btn-link"
+                        href={`https://leetcode.com/problems/${item.problemSlug}/`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        OPEN
+                      </a>
+                    )}
+                    <span className="pill">{(item.difficulty || 'Unknown').toUpperCase()}</span>
+                  </div>
                 </div>
               ))}
             </div>

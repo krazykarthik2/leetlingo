@@ -183,4 +183,32 @@ router.post('/weaknesses', async (req, res) => {
   }
 });
 
+router.post('/open-on-laptop', async (req, res) => {
+  try {
+    const { userId, leetCodeSlug, problemTitle } = req.body;
+    if (!userId || !leetCodeSlug) {
+      return res.status(400).json({ error: 'userId and leetCodeSlug are required' });
+    }
+    await UserProgress.db.collection('laptop_queue').updateOne(
+      { userId },
+      { $set: { userId, leetCodeSlug, problemTitle: problemTitle || leetCodeSlug, queuedAt: new Date() } },
+      { upsert: true }
+    );
+    return res.status(201).json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/open-on-laptop/:userId', async (req, res) => {
+  try {
+    const doc = await UserProgress.db
+      .collection('laptop_queue')
+      .findOneAndDelete({ userId: req.params.userId });
+    return res.json(doc || null);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 export default router;
