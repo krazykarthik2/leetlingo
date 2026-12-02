@@ -2,6 +2,8 @@ package com.leetlingo.app.data.repository
 
 import android.content.Context
 import com.leetlingo.app.data.model.*
+import com.leetlingo.app.network.BackendSyncClient
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -12,7 +14,7 @@ import org.json.JSONObject
 class ContentRepository(private val context: Context) {
 
     fun loadReels(): List<ReelProblem> {
-        val jsonString = readAsset("content/reels/reels.json") ?: return emptyList()
+        val jsonString = runBlocking { BackendSyncClient.fetchReels() } ?: return emptyList()
         val jsonArray = JSONArray(jsonString)
         val list = mutableListOf<ReelProblem>()
 
@@ -62,7 +64,7 @@ class ContentRepository(private val context: Context) {
     }
 
     fun loadConcepts(): List<Concept> {
-        val jsonString = readAsset("content/concepts/concepts.json") ?: return emptyList()
+        val jsonString = runBlocking { BackendSyncClient.fetchConcepts() } ?: return emptyList()
         val array = JSONArray(jsonString)
         val list = mutableListOf<Concept>()
         for (i in 0 until array.length()) {
@@ -91,7 +93,7 @@ class ContentRepository(private val context: Context) {
     }
 
     fun loadWeaknessProfile(): WeaknessProfile {
-        val jsonString = readAsset("content/weaknesses/weakness_profile.json") ?: return WeaknessProfile(emptyList(), "")
+        val jsonString = runBlocking { BackendSyncClient.fetchWeaknesses() } ?: return WeaknessProfile(emptyList(), "")
         val obj = JSONObject(jsonString)
         val topicsArray = obj.getJSONArray("topics")
         val topics = mutableListOf<WeaknessTopic>()

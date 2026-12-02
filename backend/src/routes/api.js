@@ -139,4 +139,48 @@ router.post('/reels', async (req, res) => {
   }
 });
 
+router.get('/concepts', async (_req, res) => {
+  try {
+    const concepts = await UserProgress.db.collection('concepts').find({}).toArray();
+    return res.json(concepts);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/concepts', async (req, res) => {
+  try {
+    const items = Array.isArray(req.body) ? req.body : [req.body];
+    for (const item of items) {
+      if (!item?.id) continue;
+      await UserProgress.db
+        .collection('concepts')
+        .updateOne({ id: item.id }, { $set: item }, { upsert: true });
+    }
+    return res.status(201).json({ ok: true, count: items.length });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/weaknesses', async (_req, res) => {
+  try {
+    const doc = await UserProgress.db.collection('weaknesses').findOne({ _id: 'default' });
+    return res.json(doc || { topics: [], summary: '' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/weaknesses', async (req, res) => {
+  try {
+    await UserProgress.db
+      .collection('weaknesses')
+      .updateOne({ _id: 'default' }, { $set: req.body }, { upsert: true });
+    return res.status(201).json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 export default router;
