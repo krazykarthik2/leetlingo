@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { UserProgress } from '../models/UserProgress.js';
 import { Submission } from '../models/Submission.js';
+import { Reel } from '../models/Reel.js';
 
 const router = Router();
 
@@ -107,6 +108,32 @@ router.get('/leaderboard', async (_req, res) => {
       .limit(20)
       .select('userId displayName xp streak completedProblems');
     return res.json(top);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/reels', async (_req, res) => {
+  try {
+    const reels = await Reel.find({}).sort({ createdAt: -1 }).limit(100);
+    return res.json(reels);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/reels', async (req, res) => {
+  try {
+    const reel = req.body;
+    if (!reel?.id || !reel?.title || !reel?.leetCodeSlug) {
+      return res.status(400).json({ error: 'id, title, and leetCodeSlug are required' });
+    }
+    const saved = await Reel.findOneAndUpdate(
+      { leetCodeSlug: reel.leetCodeSlug },
+      reel,
+      { new: true, upsert: true }
+    );
+    return res.status(201).json(saved);
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
