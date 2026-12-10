@@ -54,9 +54,10 @@ router.get('/progress/:userId', async (req, res) => {
 
 router.post('/progress/:userId/sync', async (req, res) => {
   try {
-    const { displayName, xp, streak, hearts, completedProblems } = req.body;
+    const { displayName, phone, xp, streak, hearts, completedProblems } = req.body;
     const update = {};
     if (displayName !== undefined) update.displayName = displayName;
+    if (phone !== undefined) update.phone = phone;
     if (xp !== undefined) update.xp = xp;
     if (streak !== undefined) update.streak = streak;
     if (hearts !== undefined) update.hearts = hearts;
@@ -292,6 +293,33 @@ router.get('/open-on-laptop/:userId', async (req, res) => {
       .collection('laptop_queue')
       .findOneAndDelete({ userId: req.params.userId });
     return res.json(doc || null);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/friends/lookup', async (req, res) => {
+  try {
+    const phones = Array.isArray(req.body?.phones) ? req.body.phones : [];
+    if (phones.length === 0) return res.json([]);
+    const users = await UserProgress.find({ phone: { $in: phones } })
+      .select('userId displayName phone xp streak')
+      .lean();
+    return res.json(users);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/user/:userId', async (req, res) => {
+  try {
+    const userId = req.params.userId;
+    await Promise.all([
+      UserProgress.deleteOne({ userId }),
+      Submission.deleteMany({ userId }),
+      UserProgress.db.collection('bails').deleteMany({ userId }),
+    ]);
+    return res.json({ ok: true, deleted: userId });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
