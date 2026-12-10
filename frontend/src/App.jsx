@@ -30,6 +30,14 @@ export default function App() {
           name: fbUser.displayName || fbUser.email || 'User',
           picture: fbUser.photoURL || '',
         });
+        window.postMessage(
+          {
+            type: 'LEETLINGO_EXT_AUTH',
+            userId: fbUser.uid,
+            userEmail: fbUser.email || fbUser.uid,
+          },
+          '*'
+        );
       } else {
         setUser(null);
       }
