@@ -9,6 +9,8 @@ const userProgressSchema = new mongoose.Schema(
     streak: { type: Number, default: 0 },
     hearts: { type: Number, default: 5 },
     completedProblems: { type: [String], default: [] },
+    friends: { type: [String], default: [] },
+    friendRequests: { type: [String], default: [] },
   },
   { timestamps: true }
 );

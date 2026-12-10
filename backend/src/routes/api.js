@@ -149,16 +149,22 @@ router.get('/reels', async (_req, res) => {
 
 router.post('/reels', async (req, res) => {
   try {
-    const reel = req.body;
-    if (!reel?.id || !reel?.title || !reel?.leetCodeSlug) {
-      return res.status(400).json({ error: 'id, title, and leetCodeSlug are required' });
+    const items = Array.isArray(req.body) ? req.body : [req.body];
+    const valid = items.filter((r) => r?.id && r?.title);
+    if (valid.length === 0) {
+      return res.status(400).json({ error: 'id and title are required' });
     }
-    const saved = await Reel.findOneAndUpdate(
-      { leetCodeSlug: reel.leetCodeSlug },
-      reel,
-      { new: true, upsert: true }
-    );
-    return res.status(201).json(saved);
+    const ops = valid.map((reel) => ({
+      updateOne: {
+        filter: { id: reel.id },
+        update: { $setOnInsert: reel },
+        upsert: true,
+      },
+    }));
+    const result = await Reel.bulkWrite(ops, { ordered: false });
+    const inserted = result.upsertedCount || 0;
+    const skipped = valid.length - inserted;
+    return res.status(201).json({ ok: true, inserted, skipped, total: valid.length });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -298,6 +304,19 @@ router.get('/open-on-laptop/:userId', async (req, res) => {
   }
 });
 
+router.get('/open-on-laptop/:userId/status', async (req, res) => {
+  try {
+    const docs = await UserProgress.db
+      .collection('laptop_queue')
+      .find({ userId: req.params.userId })
+      .project({ leetCodeSlug: 1 })
+      .toArray();
+    return res.json({ queuedSlugs: docs.map((d) => d.leetCodeSlug) });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 router.post('/friends/lookup', async (req, res) => {
   try {
     const phones = Array.isArray(req.body?.phones) ? req.body.phones : [];
@@ -306,6 +325,60 @@ router.post('/friends/lookup', async (req, res) => {
       .select('userId displayName phone xp streak')
       .lean();
     return res.json(users);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/friends/request', async (req, res) => {
+  try {
+    const { fromUserId, toUserId } = req.body || {};
+    if (!fromUserId || !toUserId || fromUserId === toUserId) {
+      return res.status(400).json({ error: 'Invalid fromUserId or toUserId' });
+    }
+    await UserProgress.updateOne(
+      { userId: toUserId, friends: { $ne: fromUserId } },
+      { $addToSet: { friendRequests: fromUserId } }
+    );
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/friends/requests/:userId', async (req, res) => {
+  try {
+    const me = await UserProgress.findOne({ userId: req.params.userId })
+      .select('friendRequests')
+      .lean();
+    const requesterIds = me?.friendRequests || [];
+    if (requesterIds.length === 0) return res.json([]);
+    const requesters = await UserProgress.find({ userId: { $in: requesterIds } })
+      .select('userId displayName phone xp streak')
+      .lean();
+    return res.json(requesters);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/friends/respond', async (req, res) => {
+  try {
+    const { userId, fromUserId, action } = req.body || {};
+    if (!userId || !fromUserId || !['accept', 'decline'].includes(action)) {
+      return res.status(400).json({ error: 'Invalid request' });
+    }
+    await UserProgress.updateOne(
+      { userId },
+      { $pull: { friendRequests: fromUserId } }
+    );
+    if (action === 'accept') {
+      await Promise.all([
+        UserProgress.updateOne({ userId }, { $addToSet: { friends: fromUserId } }),
+        UserProgress.updateOne({ userId: fromUserId }, { $addToSet: { friends: userId } }),
+      ]);
+    }
+    return res.json({ ok: true, action });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
