@@ -1,0 +1,11 @@
+{
+  "name": "leetlingo-ai-content-machine",
+  "version": "1.0.0",
+  "description": "Autonomous LeetCode scraper, ministral-3:3b content generator, and LLM judge for LeetLingo",
+  "type": "module",
+  "scripts": {
+    "scrape": "node src/scrape.js",
+    "pipeline": "node src/pipeline.js",
+    "check": "node --check src/pipeline.js"
+  }
+}

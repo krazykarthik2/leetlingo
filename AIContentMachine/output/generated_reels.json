@@ -1,0 +1,206 @@
+[
+  {
+    "id": "reel_013",
+    "title": "Longest Increasing Path in a Matrix",
+    "category": "algorithmic",
+    "difficulty": "Hard",
+    "topic": "Array",
+    "statement": "Given an m x n matrix, find the length of the longest increasing path where each step moves to a larger value in adjacent cells.",
+    "inputSample": "[[9,9,4],[6,6,8],[2,1,1]]",
+    "outputSample": "4",
+    "patternTag": "DFS with memoization",
+    "options": [
+      {
+        "id": "opt_1",
+        "title": "Use BFS for traversal",
+        "description": "Breadth-First Search is suitable for finding shortest paths but not for longest increasing paths.",
+        "isCorrect": false,
+        "explanation": "BFS is not suitable for this problem as it's designed for shortest paths, not longest increasing paths."
+      },
+      {
+        "id": "opt_2",
+        "title": "Use DFS for traversal",
+        "description": "Depth-First Search is suitable for exploring all possible paths to find the longest increasing path.",
+        "isCorrect": true,
+        "explanation": "DFS is appropriate here as it allows exploring all possible paths from each cell to find the longest increasing path."
+      },
+      {
+        "id": "opt_3",
+        "title": "Use dynamic programming",
+        "description": "Dynamic programming can be used to store computed results for overlapping subproblems.",
+        "isCorrect": false,
+        "explanation": "Dynamic programming is not the primary approach here, as the problem is more suited for DFS with memoization."
+      },
+      {
+        "id": "opt_4",
+        "title": "Use topological sorting",
+        "description": "Topological sorting is suitable for DAGs but not for this problem's constraints.",
+        "isCorrect": false,
+        "explanation": "Topological sorting is not applicable here as the matrix is not a DAG and the problem is not about dependencies."
+      }
+    ],
+    "pseudoKeywords": [
+      "DFS",
+      "Memoization",
+      "Matrix",
+      "Path",
+      "Increasing"
+    ],
+    "pseudoHint": "Use depth-first search with memoization to explore all possible paths from each cell and track the longest increasing path.",
+    "pythonSolution": "def longestIncreasingPath(matrix: List[List[int]]) -> int:\n    m, n = len(matrix), len(matrix[0])\n    memo = [[-1]*n for _ in range(m)]\n    \n    def dfs(i, j):\n        if memo[i][j] != -1:\n            return memo[i][j]\n        max_len = 0\n        \n        for dx, dy in [(0,1), (1,0), (0,-1), (-1,0)]:\n            ni, nj = i+dx, j+dy\n            if 0<=ni<m and 0<=nj<n and matrix[ni][nj] > matrix[i][j]:\n                max_len = max(max_len, 1 + dfs(ni, nj))\n        \n        memo[i][j] = max_len\n        return max_len\n    \n    result = 0\n    for i in range(m):\n        for j in range(n):\n            result = max(result, dfs(i, j))\n    return result",
+    "leetCodeSlug": "longest-increasing-path-in-a-matrix"
+  },
+  {
+    "id": "reel_013",
+    "title": "Triangle Judgement",
+    "category": "algorithmic",
+    "difficulty": "Easy",
+    "topic": "Database",
+    "statement": "Determine if three given line segment lengths can form a triangle.",
+    "inputSample": "Triangle table with x, y, z values",
+    "outputSample": "Table with triangle column indicating 'Yes' or 'No'",
+    "patternTag": "Triangle Check",
+    "options": [
+      {
+        "id": "opt_1",
+        "title": "x < y + z",
+        "description": "Condition for triangle formation",
+        "isCorrect": true,
+        "explanation": "If x < y + z, then the three lengths can form a triangle."
+      },
+      {
+        "id": "opt_2",
+        "title": "x + y > z",
+        "description": "Another condition for triangle formation",
+        "isCorrect": false,
+        "explanation": "This is also a valid condition but not the primary one for this problem."
+      },
+      {
+        "id": "opt_3",
+        "title": "x + z > y",
+        "description": "Another condition for triangle formation",
+        "isCorrect": false,
+        "explanation": "This is also a valid condition but not the primary one for this problem."
+      },
+      {
+        "id": "opt_4",
+        "title": "y + z > x",
+        "description": "Another condition for triangle formation",
+        "isCorrect": false,
+        "explanation": "This is also a valid condition but not the primary one for this problem."
+      }
+    ],
+    "pseudoKeywords": [
+      "Triangle Check",
+      "SQL Query",
+      "Database Logic",
+      "Conditional Logic",
+      "Query Construction"
+    ],
+    "pseudoHint": "The triangle inequality theorem states that the sum of any two sides must be greater than the third side.",
+    "pythonSolution": "def triangle_judgement(x, y, z):\n    return 'Yes' if x < y + z and y < x + z and z < x + y else 'No'",
+    "leetCodeSlug": "triangle-judgement"
+  },
+  {
+    "id": "reel_013",
+    "title": "Multiply Strings",
+    "category": "complexity_tinder",
+    "difficulty": "Medium",
+    "topic": "Math",
+    "statement": "Multiply two non-negative integers represented as strings without using built-in BigInteger libraries.",
+    "inputSample": "num1 = \"2\", num2 = \"3\"",
+    "outputSample": "Output: \"6\"",
+    "patternTag": "String Multiplication",
+    "options": [
+      {
+        "id": "opt_1",
+        "title": "Use built-in multiplication",
+        "description": "Convert strings to integers and multiply",
+        "isCorrect": false,
+        "explanation": "Not allowed as per problem constraints"
+      },
+      {
+        "id": "opt_2",
+        "title": "Simulate manual multiplication",
+        "description": "Multiply digits and handle carries manually",
+        "isCorrect": true,
+        "explanation": "Correct approach for string-based multiplication"
+      },
+      {
+        "id": "opt_3",
+        "title": "Use array for storage",
+        "description": "Store intermediate results in an array",
+        "isCorrect": false,
+        "explanation": "May be used but not required for solution"
+      },
+      {
+        "id": "opt_4",
+        "title": "Convert to integer directly",
+        "description": "Use string to int conversion",
+        "isCorrect": false,
+        "explanation": "Prohibited by problem constraints"
+      }
+    ],
+    "pseudoKeywords": [
+      "string",
+      "multiply",
+      "carry",
+      "digits",
+      "math"
+    ],
+    "pseudoHint": "Start by multiplying individual digits and handle carries manually, similar to how you would do it on paper.",
+    "pythonSolution": "def multiply(num1: str, num2: str) -> str:\n    if num1 == \"0\" or num2 == \"0\":\n        return \"0\"\n    m, n = len(num1), len(num2)\n    result = [0] * (m + n)\n    for i in reversed(range(m)):\n        for j in reversed(range(n)):\n            product = int(num1[i]) * int(num2[j])\n            result[i + j + 1] += product\n            result[i + j] += product // 10\n            product %= 10\n            result[i + j] %= 10\n    return \".join(map(str, reversed(result)))",
+    "leetCodeSlug": "multiply-strings"
+  },
+  {
+    "id": "reel_013",
+    "title": "Design HashMap",
+    "category": "algorithmic",
+    "difficulty": "Easy",
+    "topic": "Array",
+    "statement": "Design a HashMap without using any built-in hash table libraries. Implement the MyHashMap class with methods to put, get, and remove key-value pairs.",
+    "inputSample": "[\"MyHashMap\",\"put\",\"put\",\"get\",\"get\",\"put\",\"get\",\"remove\",\"get\"]\n[[],[1,1],[2,2],[1],[3],[2,1],[2],[2],[2]]",
+    "outputSample": "[null,null,null,1,-1,null,1,null,-1]",
+    "patternTag": "Array Collision Handling",
+    "options": [
+      {
+        "id": "opt_1",
+        "title": "Use a dictionary",
+        "description": "A dictionary is a built-in hash table and cannot be used as per the problem constraints.",
+        "isCorrect": false,
+        "explanation": "The problem requires designing a hash map without using any built-in hash table libraries."
+      },
+      {
+        "id": "opt_2",
+        "title": "Use a list of lists",
+        "description": "This is a common approach for implementing a hash map using an array and handling collisions.",
+        "isCorrect": true,
+        "explanation": "This approach uses an array to store key-value pairs and handles collisions by using separate lists for each bucket."
+      },
+      {
+        "id": "opt_3",
+        "title": "Use a single list",
+        "description": "This approach is not suitable for handling collisions and is not efficient for large key ranges.",
+        "isCorrect": false,
+        "explanation": "This approach is not suitable for handling collisions and is not efficient for large key ranges."
+      },
+      {
+        "id": "opt_4",
+        "title": "Use a binary search tree",
+        "description": "This approach is not suitable for the problem as it is not efficient for large key ranges.",
+        "isCorrect": false,
+        "explanation": "This approach is not suitable for the problem as it is not efficient for large key ranges."
+      }
+    ],
+    "pseudoKeywords": [
+      "hash map",
+      "array",
+      "collision",
+      "bucket",
+      "key value"
+    ],
+    "pseudoHint": "Implement a hash map using an array and handle collisions by using separate lists for each bucket.",
+    "pythonSolution": "class MyHashMap:\n    def __init__(self):\n        self.map = [[] for _ in range(1000)]\n\n    def put(self, key: int, value: int) -> None:\n        bucket = self.map[key % 1000]\n        for i, (k, v) in enumerate(bucket):\n            if k == key:\n                bucket[i] = (key, value)\n                return\n        bucket.append((key, value))\n\n    def get(self, key: int) -> int:\n        bucket = self.map[key % 1000]\n        for k, v in bucket:\n            if k == key:\n                return v\n        return -1\n\n    def remove(self, key: int) -> None:\n        bucket = self.map[key % 1000]\n        for i, (k, v) in enumerate(bucket):\n            if k == key:\n                del bucket[i]\n                return",
+    "leetCodeSlug": "design-hashmap"
+  }
+]

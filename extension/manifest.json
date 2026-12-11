@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "LeetLingo Sync",
+  "version": "1.0.0",
+  "description": "Sync solved LeetCode problems and patterns directly to your LeetLingo profile.",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": [
+    "https://leetcode.com/*",
+    "https://leetlingo.onrender.com/*",
+    "http://localhost:4000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "LeetLingo Sync"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://leetcode.com/problems/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

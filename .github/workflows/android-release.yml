@@ -1,0 +1,131 @@
+name: Android APK Release
+
+# Strictly trigger ONLY when Android app source or Gradle build configuration changes.
+on:
+  push:
+    branches: [main, gaicloud]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-release-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build-release-apk:
+    name: Build & Publish Optimized Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configure Gradle Cache & Wrapper
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build R8-optimized Release APK
+        run: |
+          ./gradlew :app:assembleRelease \
+            --parallel \
+            --build-cache \
+            --configuration-cache \
+            --no-daemon \
+            --max-workers=4
+
+      - name: Align & Sign Release APK
+        id: sign_apk
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          RAW_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$RAW_APK" ]; then
+            echo "No release APK found!"
+            exit 1
+          fi
+
+          mkdir -p release-dist
+          OUT_APK="release-dist/LeetLingo-v1.0.${{ github.run_number }}.apk"
+
+          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME}/build-tools"/* | sort -V | tail -n 1)
+          ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+
+          "$ZIPALIGN" -f -p 4 "$RAW_APK" "${OUT_APK}.aligned"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
+            "$APKSIGNER" sign \
+              --ks release.keystore \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --ks-pass "pass:${ANDROID_KEYSTORE_PASSWORD}" \
+              --key-pass "pass:${ANDROID_KEY_PASSWORD}" \
+              --out "$OUT_APK" \
+              "${OUT_APK}.aligned"
+            rm -f release.keystore
+          else
+            # Generate deterministic CI release-signing key if repository secrets aren't set yet
+            keytool -genkey -v \
+              -keystore ci-release.keystore \
+              -alias leetlingo-ci \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass leetlingo -keypass leetlingo \
+              -dname "CN=LeetLingo,O=LeetLingo,C=US"
+            "$APKSIGNER" sign \
+              --ks ci-release.keystore \
+              --ks-key-alias leetlingo-ci \
+              --ks-pass "pass:leetlingo" \
+              --key-pass "pass:leetlingo" \
+              --out "$OUT_APK" \
+              "${OUT_APK}.aligned"
+            rm -f ci-release.keystore
+          fi
+
+          rm -f "${OUT_APK}.aligned"
+          cp "$OUT_APK" release-dist/LeetLingo-latest.apk
+          echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
+          ls -lh release-dist/
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeetLingo-Release-APK-v1.0.${{ github.run_number }}
+          path: release-dist/*.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}-${{ github.ref_name }}
+          name: LeetLingo v1.0.${{ github.run_number }} (${{ github.ref_name }})
+          body: |
+            Automated R8-minified & resource-shrunk release APK built from commit `${{ github.sha }}`.
+          files: |
+            ${{ steps.sign_apk.outputs.apk_path }}
+            release-dist/LeetLingo-latest.apk
+          prerelease: false

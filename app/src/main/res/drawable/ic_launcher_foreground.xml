@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimal Geometric Shinobi Emblem -->
+    <!-- Clean Outer Hood Circle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28C39.6,28 28,39.6 28,54s11.6,26 26,26s26,-11.6 26,-26S68.4,28 54,28z" />
+    <!-- Minimal Eye Slit Cutout -->
+    <path
+        android:fillColor="#0A0F1D"
+        android:pathData="M34,47h40c2.2,0 4,1.8 4,4v5c0,2.2 -1.8,4 -4,4H34c-2.2,0 -4,-1.8 -4,-4v-5C30,48.8 31.8,47 34,47z" />
+    <!-- Single Minimalist Accent Eyes (Macaw Blue) -->
+    <path
+        android:fillColor="#1CB0F6"
+        android:pathData="M40,51.5h7v4h-7z" />
+    <path
+        android:fillColor="#1CB0F6"
+        android:pathData="M61,51.5h7v4h-7z" />
+</vector>
