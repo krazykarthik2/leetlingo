@@ -11,25 +11,23 @@ const OUTPUT_PATH = path.resolve(__dirname, '../output/generated_reels.json');
 const BACKEND_URL = (process.env.BACKEND_URL || 'https://leetlingo.onrender.com').replace(/\/$/, '');
 
 const BUILDING_BLOCK_GUIDE = `
-AVAILABLE INTERACTIVE APP BUILDING BLOCKS (use these to make problems & solutions interactive!):
-1. "ARRAY_POINTERS": Animated L / M / R pointers over <= 7 array/string cells.
-   Step schema: { "caption": string, "badge"?: string, "array": [..<=7], "leftIdx": int, "rightIdx": int, "midIdx"?: int|null, "activeIndices"?: [int], "stackItems"?: [..], "stackLabel"?: string }
-2. "STACK_QUEUE": Live Stack / Queue / Heap / Seen tray with <= 6 items (and optional input array cursor).
-   Step schema: { "caption": string, "badge"?: string, "stackItems": [..<=6], "stackLabel": "Stack"|"Queue"|"Heap"|"Seen", "array"?: [..<=7], "leftIdx"?: int }
-3. "DP_GRID": 1D DP / rolling state array with <= 7 cells lighting up step by step.
-   Step schema: { "caption": string, "badge"?: string, "dpValues": [..<=7], "activeIndex": int, "activeIndices"?: [int] }
-4. "TREE_GRAPH": Tap-to-traverse graph/tree/linked-list nodes with <= 6 short labels.
-   Step schema: { "caption": string, "badge"?: string, "nodes": [..<=6], "activeIndices": [int] }
+AVAILABLE INTERACTIVE APP BUILDING BLOCKS (keep everything super concise so phones NEVER scroll or overflow!):
+1. "ARRAY_POINTERS": Animated L / M / R pointers over <= 6 array/string cells.
+   Step schema: { "caption": string, "badge"?: string, "array": [..<=6], "leftIdx": int, "rightIdx": int, "midIdx"?: int|null, "stackItems"?: [..<=5], "stackLabel"?: string }
+2. "STACK_QUEUE": Live Stack / Queue / Heap / Seen tray with <= 5 items (plus optional array <= 6 + leftIdx).
+   Step schema: { "caption": string, "badge"?: string, "stackItems": [..<=5], "stackLabel": "Stack"|"Queue"|"Heap"|"Seen", "array"?: [..<=6], "leftIdx"?: int }
+3. "DP_GRID": 1D DP / rolling state array with <= 6 cells lighting up step by step.
+   Step schema: { "caption": string, "badge"?: string, "dpValues": [..<=6], "activeIndex": int }
+4. "TREE_GRAPH": Tap-to-explore graph/tree/linked-list nodes with <= 5 short labels.
+   Step schema: { "caption": string, "badge"?: string, "nodes": [..<=5], "activeIndices": [int] }
 
-VISUAL DECISION & INTERACTIVITY RULES:
-- problemVisual (optional object OR null): Shown inside the main Reel feed card to explain the problem visually.
-  - Decide whether THIS problem benefits from an interactive problem setup visual (e.g. pointer scan, tree/graph shape, bracket stack, DP table). Set null if text+I/O alone is cleaner.
-  - Keep it super compact so the Reel NEVER overflows: 1..3 steps, caption <= 90 chars, array/dpValues <= 7, nodes/stackItems <= 6.
-- solutionVisual (optional object OR null): Shown on the post-pseudocode Answer Visualization Screen BEFORE unlocking Python code!
-  - Strongly encouraged whenever pointers, windows, stacks, queues, heaps, DP states, trees, or graphs explain how the optimal algorithm works step by step!
-  - Construct 2..6 interactive steps where state ACTUALLY changes each step (leftIdx/rightIdx/midIdx/stackItems/dpValues/activeIndices change).
-  - Include a helpful "interactivePrompt" (e.g., "Tap nodes in traversal order or step forward").
-  - Set null ONLY if the answer is pure arithmetic/bit trick where step animation adds no insight.
+VISUAL DECISION & PHONE FIT RULES (LESS TEXT, ZERO SCROLL):
+- problemVisual (optional object OR null): Shown inside the main Reel card.
+  - Keep ultra-tiny: 1..2 steps, caption <= 65 chars, array/dpValues <= 6, nodes/stackItems <= 5. Set null if text+I/O is already crystal clear.
+- solutionVisual (optional object OR null): Shown on the post-pseudocode Answer Visualization Screen BEFORE unlocking code.
+  - Strongly encouraged whenever pointers, windows, stacks, queues, heaps, DP, trees, or graphs explain the answer!
+  - 2..4 concise interactive steps where state changes each step; caption <= 85 chars; interactivePrompt <= 55 chars.
+  - Set null ONLY for pure arithmetic/bit tricks.
 `.trim();
 
 async function planVisualStrategy(problem, route) {
@@ -44,7 +42,7 @@ Return strictly JSON:
   "problemBlockType": "ARRAY_POINTERS" | "STACK_QUEUE" | "DP_GRID" | "TREE_GRAPH" | null,
   "needsSolutionVisual": boolean,
   "solutionBlockType": "ARRAY_POINTERS" | "STACK_QUEUE" | "DP_GRID" | "TREE_GRAPH" | null,
-  "interactiveIdea": "1 sentence describing how user interaction / step trace clarifies the algorithm"
+  "interactiveIdea": "1 short phrase (<= 55 chars) describing how interaction clarifies the algorithm"
 }
 
 Problem:
@@ -66,27 +64,27 @@ Sample: ${problem.exampleTestcases}`;
 
 async function generateReelFromProblem(problem, plan = null, critique = '', route) {
   const systemPrompt =
-    'You are the LeetLingo Content Generator. Output strictly valid JSON matching the LeetLingo reel schema. Never use emojis. Respect all mobile character/item caps so reels never overflow.';
+    'You are the LeetLingo Content Generator. Output strictly valid JSON matching the LeetLingo reel schema. Be ultra-concise (zero fluff) so everything fits one phone screen with zero scrolling. Never use emojis.';
 
   const planHint = plan
     ? `\nPlanner recommendation (you may refine if needed):\n${JSON.stringify(plan, null, 2)}\n`
     : '';
 
-  const prompt = `Convert this LeetCode problem into an interactive LeetLingo reel JSON object.
+  const prompt = `Convert this LeetCode problem into a concise, phone-friendly LeetLingo reel JSON object.
 Required fields:
 - id: "${problem.nextReelId}"
 - title: "${problem.title}"
 - category: "${process.env.CONTENT_FORMAT || 'algorithmic'}"
 - difficulty: "${problem.difficulty}"
 - topic: "${problem.topics[0] || 'Algorithms'}"
-- statement: concise 1-2 sentence problem statement (MAX 220 chars)
-- inputSample: concise sample input (MAX 75 chars)
-- outputSample: concise sample output (MAX 40 chars)
+- statement: punchy 1-sentence problem statement (MAX 130 chars)
+- inputSample: compact sample input (MAX 48 chars)
+- outputSample: compact sample output (MAX 26 chars)
 - patternTag: 2-3 word pattern name
 - options: array of 4 objects ({ id: "opt_1".."opt_4", title, description, isCorrect, explanation }), with EXACTLY ONE isCorrect: true
 - pseudoKeywords: array of 5 short lowercase keywords
-- pseudoHint: 1-sentence hint
-- pythonSolution: clean Python 3 function (starting with def ...)
+- pseudoHint: 1 short sentence hint
+- pythonSolution: clean concise Python 3 function (starting with def ...)
 - leetCodeSlug: "${problem.leetCodeSlug}"
 - problemVisual: { title, blockType, interactivePrompt, steps: [...] } OR null
 - solutionVisual: { title, blockType, interactivePrompt, steps: [...] } OR null

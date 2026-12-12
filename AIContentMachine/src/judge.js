@@ -11,12 +11,15 @@ function validateVisualSpec(spec, kind, errors) {
   }
 
   const isProblem = kind === 'problemVisual';
-  const maxSteps = isProblem ? 3 : 6;
+  const maxSteps = isProblem ? 2 : 4;
   const minSteps = isProblem ? 1 : 2;
-  const maxCaptionLen = isProblem ? 95 : 125;
+  const maxCaptionLen = isProblem ? 68 : 88;
 
   if (!spec.title || typeof spec.title !== 'string') {
     errors.push(`${kind}.title must be a non-empty string`);
+  }
+  if (typeof spec.interactivePrompt === 'string' && spec.interactivePrompt.length > 60) {
+    errors.push(`${kind}.interactivePrompt too long (${spec.interactivePrompt.length} > 60 chars)`);
   }
   if (!VALID_BLOCK_TYPES.has(spec.blockType)) {
     errors.push(`${kind}.blockType must be one of ${Array.from(VALID_BLOCK_TYPES).join(', ')}`);
@@ -36,7 +39,7 @@ function validateVisualSpec(spec, kind, errors) {
     if (!step.caption || typeof step.caption !== 'string' || !step.caption.trim()) {
       errors.push(`${kind}.steps[${idx}].caption is required`);
     } else if (step.caption.length > maxCaptionLen) {
-      errors.push(`${kind}.steps[${idx}].caption exceeds ${maxCaptionLen} chars (risks mobile overflow)`);
+      errors.push(`${kind}.steps[${idx}].caption exceeds ${maxCaptionLen} chars (must fit cleanly on phone without scrolling)`);
     }
 
     const arr = Array.isArray(step.array) ? step.array : [];
@@ -45,10 +48,10 @@ function validateVisualSpec(spec, kind, errors) {
     const dpValues = Array.isArray(step.dpValues) ? step.dpValues : [];
     const activeIndices = Array.isArray(step.activeIndices) ? step.activeIndices : [];
 
-    if (arr.length > 7) errors.push(`${kind}.steps[${idx}].array max 7 items (found ${arr.length})`);
-    if (nodes.length > 6) errors.push(`${kind}.steps[${idx}].nodes max 6 items (found ${nodes.length})`);
-    if (stackItems.length > 6) errors.push(`${kind}.steps[${idx}].stackItems max 6 items (found ${stackItems.length})`);
-    if (dpValues.length > 7) errors.push(`${kind}.steps[${idx}].dpValues max 7 items (found ${dpValues.length})`);
+    if (arr.length > 6) errors.push(`${kind}.steps[${idx}].array max 6 items so cells fit on one phone row (found ${arr.length})`);
+    if (nodes.length > 5) errors.push(`${kind}.steps[${idx}].nodes max 5 items so nodes fit on phone (found ${nodes.length})`);
+    if (stackItems.length > 5) errors.push(`${kind}.steps[${idx}].stackItems max 5 items (found ${stackItems.length})`);
+    if (dpValues.length > 6) errors.push(`${kind}.steps[${idx}].dpValues max 6 items (found ${dpValues.length})`);
 
     if (spec.blockType === 'ARRAY_POINTERS') {
       if (arr.length < 2) {
@@ -139,14 +142,14 @@ export function validateReelSchema(reel, existingSlugs = new Set()) {
     }
   }
 
-  if (typeof reel.statement === 'string' && reel.statement.length > 240) {
-    errors.push(`statement too long (${reel.statement.length} chars, max 240 so reel card fits cleanly)`);
+  if (typeof reel.statement === 'string' && reel.statement.length > 135) {
+    errors.push(`statement too long (${reel.statement.length} chars, max 135 so phone reel fits without scrolling)`);
   }
-  if (typeof reel.inputSample === 'string' && reel.inputSample.length > 80) {
-    errors.push(`inputSample too long (${reel.inputSample.length} chars, max 80)`);
+  if (typeof reel.inputSample === 'string' && reel.inputSample.length > 50) {
+    errors.push(`inputSample too long (${reel.inputSample.length} chars, max 50)`);
   }
-  if (typeof reel.outputSample === 'string' && reel.outputSample.length > 45) {
-    errors.push(`outputSample too long (${reel.outputSample.length} chars, max 45)`);
+  if (typeof reel.outputSample === 'string' && reel.outputSample.length > 28) {
+    errors.push(`outputSample too long (${reel.outputSample.length} chars, max 28)`);
   }
 
   if (existingSlugs.has(reel.leetCodeSlug)) {
@@ -197,22 +200,22 @@ export async function judgeReelWithLlm(reel, existingSlugs = new Set(), route = 
     return {
       approved: false,
       score: 0,
-      critique: `Schema/viewport validation failed: ${schemaErrors.join('; ')}`,
+      critique: `Schema/phone-fit validation failed: ${schemaErrors.join('; ')}`,
     };
   }
 
   const systemPrompt =
-    'You are a strict Algorithms, Python, and Interactive Visualization technical judge. Return JSON only: { "approved": boolean, "score": number, "critique": string }.';
+    'You are a strict Algorithms, Python, and Concise Mobile Visualization judge. Return JSON only: { "approved": boolean, "score": number, "critique": string }.';
 
   const prompt = `Evaluate this LeetLingo reel JSON on 3 criteria:
 1. Algorithmic Accuracy & Big-O: Is the single isCorrect option optimal and accurate? Are distractors plausible? Is pythonSolution clean valid Python 3?
 2. Visual Interactivity Decision (problemVisual & solutionVisual):
    - Our app renders 4 interactive building blocks: ARRAY_POINTERS, STACK_QUEUE, DP_GRID, TREE_GRAPH.
-   - If the problem involves pointers, sliding windows, binary search, stacks/queues/heaps, DP, trees, or graphs, did the agent craft accurate, genuinely interactive multi-step building blocks for solutionVisual (and problemVisual if helpful)?
+   - If the problem involves pointers, sliding windows, binary search, stacks/queues/heaps, DP, trees, or graphs, did the agent craft concise, interactive multi-step building blocks?
    - Are step indices, values, and captions 100% faithful to the algorithm trace?
-3. Mobile Fit: No bloated text or oversized arrays/nodes.
+3. Zero-Scroll Phone Fit ("less matter"): Is statement ultra-punchy (<=135 chars), inputs compact (<=6 cells / <=5 nodes), and captions concise?
 
-Approve (approved: true, score >= ${minScore}) ONLY if algorithmic logic, Python code, AND interactive visual trace (when present) are completely accurate and pedagogical. If a visualizable problem needlessly omitted solutionVisual (left it null), deduct 15-25 points and explain which building block to construct.
+Approve (approved: true, score >= ${minScore}) ONLY if algorithmic logic, Python code, conciseness, AND interactive visual trace are accurate. Deduct 15-25 points if text is bloated or if a visualizable problem needlessly skipped solutionVisual.
 
 Reel JSON:
 ${JSON.stringify(reel, null, 2)}`;

@@ -782,7 +782,8 @@ fun LeetLingoKidAvatar(
 fun DuoNinjaMascot(
     modifier: Modifier = Modifier,
     mood: String = "HAPPY",
-    dialogText: String? = null
+    dialogText: String? = null,
+    compact: Boolean = false
 ) {
     val theme = getAppThemeColors()
     Row(
@@ -793,23 +794,30 @@ fun DuoNinjaMascot(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        LeetLingoKidAvatar(mood = mood, size = 78.dp, cornerRadius = 18.dp, borderWidth = 2.dp)
+        LeetLingoKidAvatar(
+            mood = mood,
+            size = if (compact) 58.dp else 78.dp,
+            cornerRadius = if (compact) 14.dp else 18.dp,
+            borderWidth = 2.dp
+        )
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(if (compact) 10.dp else 12.dp))
 
         dialogText?.let {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(if (compact) 14.dp else 18.dp))
                     .background(theme.cardBackground)
-                    .border(2.dp, theme.border, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .border(2.dp, theme.border, RoundedCornerShape(if (compact) 14.dp else 18.dp))
+                    .padding(horizontal = if (compact) 12.dp else 14.dp, vertical = if (compact) 8.dp else 12.dp)
             ) {
                 Text(
                     text = it,
                     color = theme.textPrimary,
-                    style = HelveticaBody
+                    style = if (compact) HelveticaSmall else HelveticaBody,
+                    maxLines = if (compact) 3 else Int.MAX_VALUE,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

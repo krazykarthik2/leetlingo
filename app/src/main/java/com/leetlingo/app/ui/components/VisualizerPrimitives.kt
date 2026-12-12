@@ -427,12 +427,12 @@ fun InteractiveVisualBlockStage(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (compact) 16.dp else 22.dp))
+            .clip(RoundedCornerShape(if (compact) 16.dp else 20.dp))
             .background(stepBgColor)
-            .border(if (compact) 1.5.dp else 2.dp, accent.copy(alpha = if (theme.isZen) 1f else 0.55f), RoundedCornerShape(if (compact) 16.dp else 22.dp))
-            .padding(if (compact) 12.dp else 16.dp)
+            .border(if (compact) 1.5.dp else 2.dp, accent.copy(alpha = if (theme.isZen) 1f else 0.55f), RoundedCornerShape(if (compact) 16.dp else 20.dp))
+            .padding(if (compact) 10.dp else 14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp)) {
             // Header row: Visual Title + Badge + Step count
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -456,15 +456,15 @@ fun InteractiveVisualBlockStage(
                     step.badge?.let { badgeText ->
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(6.dp))
                                 .background(if (theme.isZen) Color.White else accent.copy(alpha = 0.16f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = badgeText,
                                 color = if (theme.isZen) Color.Black else accent,
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
@@ -476,7 +476,7 @@ fun InteractiveVisualBlockStage(
                             text = "${currentStepIdx + 1}/${spec.steps.size}",
                             color = theme.textMuted,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -487,10 +487,10 @@ fun InteractiveVisualBlockStage(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(theme.surfaceHighlight)
-                    .border(1.dp, theme.border, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = if (compact) 10.dp else 16.dp),
+                    .border(1.dp, theme.border, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
@@ -500,7 +500,7 @@ fun InteractiveVisualBlockStage(
                 ) { _ ->
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         when (spec.blockType) {
                             VisualBlockType.ARRAY_POINTERS -> {
@@ -526,7 +526,7 @@ fun InteractiveVisualBlockStage(
                                         }
                                     }
                                 )
-                                if (step.stackItems.isNotEmpty()) {
+                                if (!compact && step.stackItems.isNotEmpty()) {
                                     StringStackQueueHeapTray(
                                         items = step.stackItems,
                                         label = step.stackLabel,
@@ -537,7 +537,7 @@ fun InteractiveVisualBlockStage(
                             }
 
                             VisualBlockType.STACK_QUEUE -> {
-                                if (step.array.isNotEmpty()) {
+                                if (!compact && step.array.isNotEmpty()) {
                                     StringArrayPointerStrip(
                                         values = step.array,
                                         leftIdx = step.leftIdx,

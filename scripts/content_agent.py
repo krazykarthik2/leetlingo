@@ -23,8 +23,8 @@ def validate_visual_spec(spec, kind, reel_id):
     steps = spec.get("steps", [])
     is_problem = kind == "problemVisual"
     min_steps = 1 if is_problem else 2
-    max_steps = 3 if is_problem else 6
-    max_caption = 95 if is_problem else 125
+    max_steps = 2 if is_problem else 4
+    max_caption = 68 if is_problem else 88
     assert min_steps <= len(steps) <= max_steps, (
         f"Reel {reel_id} {kind}.steps must have {min_steps}..{max_steps} steps"
     )
@@ -39,10 +39,10 @@ def validate_visual_spec(spec, kind, reel_id):
         nodes = step.get("nodes") or []
         stk = step.get("stackItems") or []
         dp = step.get("dpValues") or []
-        assert len(arr) <= 7, f"Reel {reel_id} {kind}.steps[{idx}].array > 7 items"
-        assert len(nodes) <= 6, f"Reel {reel_id} {kind}.steps[{idx}].nodes > 6 items"
-        assert len(stk) <= 6, f"Reel {reel_id} {kind}.steps[{idx}].stackItems > 6 items"
-        assert len(dp) <= 7, f"Reel {reel_id} {kind}.steps[{idx}].dpValues > 7 items"
+        assert len(arr) <= 6, f"Reel {reel_id} {kind}.steps[{idx}].array > 6 items"
+        assert len(nodes) <= 5, f"Reel {reel_id} {kind}.steps[{idx}].nodes > 5 items"
+        assert len(stk) <= 5, f"Reel {reel_id} {kind}.steps[{idx}].stackItems > 5 items"
+        assert len(dp) <= 6, f"Reel {reel_id} {kind}.steps[{idx}].dpValues > 6 items"
         if block == "ARRAY_POINTERS":
             assert len(arr) >= 2, f"Reel {reel_id} {kind}.steps[{idx}] needs array >= 2"
             l = step.get("leftIdx", 0)
@@ -97,7 +97,7 @@ def validate_content():
         print(f"Found {len(reels)} reel problems.")
         for r in reels:
             assert "id" in r and "title" in r and "statement" in r
-            assert len(r["statement"]) <= 240, f"Reel {r['id']} statement exceeds 240 chars"
+            assert len(r["statement"]) <= 135, f"Reel {r['id']} statement exceeds 135 chars ({len(r['statement'])})"
             assert len(r.get("options", [])) == 4, f"Reel {r['id']} must have exactly 4 options!"
             correct_opts = [o for o in r["options"] if o.get("isCorrect")]
             assert len(correct_opts) == 1, f"Reel {r['id']} must have exactly 1 correct option!"

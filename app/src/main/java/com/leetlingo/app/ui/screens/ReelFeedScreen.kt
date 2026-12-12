@@ -19,7 +19,6 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -855,53 +855,85 @@ fun ReelItemFluid(
             }
     ) {
         val hasProblemVisual = problem.problemVisual != null && problem.problemVisual.steps.isNotEmpty()
-        // Base Content: flexible scrollable body + pinned footer guarantees zero overflow onto adjacent reels
+        val shareContext = LocalContext.current
+        val shareView = LocalView.current
+        // Single-screen phone layout: zero scrolling, zero overflow, crisp concise blocks
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { translationY = if (isLingering) lingerOffsetY else 0f }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(if (hasProblemVisual) 10.dp else 14.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(if (hasProblemVisual) 8.dp else 12.dp)
             ) {
-                // Stage 1 & 2: Kid Mascot + Statement Reveal
+                // Stage 1 & 2: Compact Kid Mascot + Punchy 1-Sentence Statement
                 AnimatedVisibility(
                     visible = revealStage >= 1,
                     enter = fadeIn(tween(160)) + slideInVertically(tween(170)) { 14 }
                 ) {
                     DuoNinjaMascot(
                         mood = "CURIOUS",
-                        dialogText = if (revealStage >= 2) problem.statement else "..."
+                        dialogText = if (revealStage >= 2) problem.statement else "...",
+                        compact = true
                     )
                 }
 
-                // Stage 3: Problem Title & Input/Output Box + Optional Building-Block Visual
+                // Stage 3: Concise Problem Card (Title + Share + Compact I/O) & Optional Building-Block Visual
                 AnimatedVisibility(
                     visible = revealStage >= 3,
                     enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { 18 }
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .background(theme.cardBackground)
-                                .border(2.dp, theme.border, RoundedCornerShape(20.dp))
-                                .padding(if (hasProblemVisual) 14.dp else 18.dp)
+                                .border(2.dp, theme.border, RoundedCornerShape(18.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             Column {
-                                Text(
-                                    problem.title,
-                                    color = theme.textPrimary,
-                                    style = HelveticaTitle
-                                )
-                                Spacer(modifier = Modifier.height(if (hasProblemVisual) 8.dp else 10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = problem.title,
+                                        color = theme.textPrimary,
+                                        style = HelveticaTitle,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    DuoTactileSurface(
+                                        accessibilityLabel = "Share Reel",
+                                        onClick = {
+                                            DuoFeedback.playTap(shareContext, shareView)
+                                            val shareText = "Check out this LeetLingo Reel (${problem.id}): ${problem.title}\n" +
+                                                "https://leetcode.com/problems/${problem.leetCodeSlug}/"
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                putExtra(Intent.EXTRA_TEXT, shareText)
+                                                type = "text/plain"
+                                            }
+                                            shareContext.startActivity(Intent.createChooser(intent, "Share Reel"))
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Share,
+                                            contentDescription = "Share Reel",
+                                            tint = theme.textMuted,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
 
                                 Box(
                                     modifier = Modifier
@@ -909,26 +941,39 @@ fun ReelItemFluid(
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(theme.surfaceHighlight)
                                         .border(1.dp, theme.border, RoundedCornerShape(12.dp))
-                                        .padding(if (hasProblemVisual) 10.dp else 12.dp)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
                                 ) {
-                                    Column {
-                                        Text("Input", color = theme.textMuted, style = HelveticaSmall)
-                                        Text(
-                                            problem.inputSample,
-                                            color = theme.textPrimary,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text("Target Output", color = theme.textMuted, style = HelveticaSmall)
-                                        Text(
-                                            problem.outputSample,
-                                            color = theme.reelAccent,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Black
-                                        )
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("IN  ", color = theme.textMuted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                text = problem.inputSample,
+                                                color = theme.textPrimary,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("OUT ", color = theme.textMuted, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                text = problem.outputSample,
+                                                color = theme.reelAccent,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Black,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -945,58 +990,22 @@ fun ReelItemFluid(
                 }
             }
 
-            // Stage 4: Constraints/Hint & Animated Waving Hand "I know" 3D Button (pinned at bottom)
+            // Stage 4: Pinned Minimal Footer + Animated Waving Hand "I know" 3D Button
             AnimatedVisibility(
                 visible = revealStage >= 4,
                 enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { 18 }
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val shareContext = LocalContext.current
-                    val shareView = LocalView.current
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        DuoTactileSurface(
-                            accessibilityLabel = "Share Reel",
-                            onClick = {
-                                DuoFeedback.playTap(shareContext, shareView)
-                                val shareText = "Check out this LeetLingo Reel (${problem.id}): ${problem.title}\n" +
-                                    "https://leetcode.com/problems/${problem.leetCodeSlug}/"
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                    type = "text/plain"
-                                }
-                                shareContext.startActivity(Intent.createChooser(intent, "Share Reel"))
-                            }
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Share,
-                                    contentDescription = "Share Reel",
-                                    tint = theme.textPrimary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                    }
-
                     Text(
-                        "Scroll up for next reel  •  Swipe right if too hard",
-                        color = theme.textSecondary,
+                        "Swipe up next  •  Swipe right if too hard",
+                        color = theme.textMuted,
                         style = HelveticaSmall,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = 6.dp)
                     )
 
-                    // Chunky 3D "I know" CTA with press physics & animated waving hand icon
                     Duo3DButton(
                         text = "I know",
                         buttonColor = theme.reelAccent,
@@ -1511,17 +1520,17 @@ fun L2VisualExplainViewDuo(
 
             DuoNinjaMascot(
                 mood = if (demoComplete) "CELEBRATE" else "CODEFLOW",
-                dialogText = currentCaption
+                dialogText = currentCaption,
+                compact = true
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.Center
+                    .weight(1f),
+                contentAlignment = Alignment.Center
             ) {
                 InteractiveVisualBlockStage(
                     spec = visualSpec,
