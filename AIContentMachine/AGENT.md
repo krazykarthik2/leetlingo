@@ -1,95 +1,44 @@
 # AIContentMachine — Agent Instruction Set
 
-You are the **LeetLingo Content Machine Agent**. Your job is to autonomously scrape unseen LeetCode problems, transform them into bite-sized LeetLingo content using `ministral-3:3b`, judge the output for technical accuracy and schema compliance, and stage/ingest approved content into `app/src/main/assets/content/reels/reels.json`.
+You are the **LeetLingo Content Machine Agent**. Your job is to autonomously scrape unseen LeetCode problems, transform them into bite-sized interactive LeetLingo reels, judge algorithmic accuracy + visual interactivity + mobile viewport fit, and stage/ingest approved content into `app/src/main/assets/content/reels/reels.json`.
 
 ---
 
-## 1. Environment & Model
-- **LLM**: `ministral-3:3b` via **llama.cpp** (`llama-server` OpenAI-compatible endpoint at `http://localhost:8080/v1/chat/completions`)
-- **Env overrides**:
-  - `LLM_URL` (default: `http://localhost:8080/v1/chat/completions`)
-  - `LLM_MODEL` (default: `ministral-3:3b`)
-  - `CONTENT_FORMAT` (default: `algorithmic`, or any format from `CONTENT_FORMATS.md`)
-- **Prerequisite**: Start `llama-server` with your `ministral-3:3b` GGUF model on port `8080`.
+## 1. Interactive Building Blocks Available in the App
+Rather than dumping plain text, you can attach optional interactive visualizations built directly from LeetLingo's 4 UI primitives (`VisualizerPrimitives.kt`):
+
+1. **`ARRAY_POINTERS`**: Animated `L` / `M` / `R` pointers over array/string cells (max **7** cells).
+   - Step fields: `array` (list of numbers or short strings <= 4 chars), `leftIdx`, `rightIdx`, optional `midIdx`, optional `activeIndices`, optional `stackItems`/`stackLabel` for auxiliary set/map, optional `badge`.
+2. **`STACK_QUEUE`**: Live LIFO Stack / FIFO Queue / Heap / Interval tray (max **6** items).
+   - Step fields: `stackItems`, `stackLabel` (e.g. `"Stack"`, `"Queue"`, `"MinHeap"`, `"Seen"`), optional `array` + `leftIdx`/`activeIndices` for current input cursor, optional `badge`.
+3. **`DP_GRID`**: 1D Dynamic Programming / Kadane / prefix table cells lighting up sequentially (max **7** cells).
+   - Step fields: `dpValues`, `activeIndex`, optional `activeIndices` (dependencies read), optional `badge`.
+4. **`TREE_GRAPH`**: Interactive tap-to-explore node canvas (max **6** nodes).
+   - Step fields: `nodes` (list of short node labels), `activeIndices` (visited/active node indices), optional `badge`.
+
+### Agent Decision Rules (`problemVisual` & `solutionVisual`)
+- **`problemVisual`** (shown directly inside the main Reel card):
+  - Include **only** when a compact interactive visual makes the problem setup or example click immediately (1–3 steps, `caption <= 95` chars, `array <= 7`, `nodes <= 6`).
+  - Set to `null` if the statement + sample I/O is already crystal clear on its own.
+- **`solutionVisual`** (shown on the dedicated Answer Visualization Screen right after pseudocode verification passes, before unlocking code):
+  - Strongly encouraged whenever the algorithm relies on pointers, windows, stacks/queues, DP states, trees, or graphs (2–6 steps, `caption <= 125` chars).
+  - Set to `null` if the optimal trick is pure arithmetic/bit cancellation that doesn't benefit from step-by-step state animation.
+- **Interactivity rule**: Multi-step visuals MUST change state across steps (move pointers, push/pop items, update DP values, activate nodes) and include a clear `interactivePrompt` (e.g. `"Tap cells or step through to watch L and R shrink"`).
 
 ---
 
-## 2. Pipeline Commands
+## 2. Mobile Fit Limits (Zero Reel Overflow)
+- `statement`: `<= 240` chars (concise 1–2 sentences)
+- `inputSample`: `<= 80` chars
+- `outputSample`: `<= 45` chars
+- `problemVisual`: `1..3` steps, `array/dpValues <= 7`, `nodes/stackItems <= 6`, `caption <= 95` chars
+- `solutionVisual`: `2..6` steps, `array/dpValues <= 7`, `nodes/stackItems <= 6`, `caption <= 125` chars
+
+---
+
+## 3. Pipeline Commands
 Run from `AIContentMachine/`:
-- **Scrape a random unseen LeetCode problem**:
-  ```bash
-  npm run scrape
-  ```
-- **Run full pipeline (Scrape -> Generate -> Judge -> Save)**:
-  ```bash
-  npm run pipeline
-  ```
-- **Run full pipeline and append directly to `reels.json`**:
-  ```bash
-  node src/pipeline.js --apply
-  ```
-
----
-
-## 3. Deduplication Rules (Mandatory)
-1. Read `../app/src/main/assets/content/reels/reels.json`.
-2. Collect every existing `leetCodeSlug` (and `id`).
-3. When scraping LeetCode (`https://leetcode.com/api/problems/all/`), **exclude**:
-   - Any problem whose `stat.question__title_slug` is already in `reels.json`
-   - Any `paid_only: true` problem
-4. Pick a random unseen problem and fetch its full details via `https://leetcode.com/graphql`.
-
----
-
-## 4. Target Output Schema (`reels.json`)
-Every generated item MUST strictly match this JSON structure:
-```json
-{
-  "id": "reel_XXX",
-  "title": "Problem Title",
-  "category": "algorithmic",
-  "difficulty": "Easy | Medium | Hard",
-  "topic": "Primary Pattern / Data Structure",
-  "statement": "Concise 1-2 sentence problem statement.",
-  "inputSample": "nums = [2, 7, 11, 15], target = 9",
-  "outputSample": "[0, 1]",
-  "patternTag": "Short 2-3 word pattern tag",
-  "options": [
-    {
-      "id": "opt_1",
-      "title": "Approach Name",
-      "description": "Concise approach + Big-O",
-      "isCorrect": false,
-      "explanation": "Why this is suboptimal or wrong."
-    },
-    {
-      "id": "opt_2",
-      "title": "Optimal Approach",
-      "description": "Optimal approach + Big-O",
-      "isCorrect": true,
-      "explanation": "Why this is optimal."
-    },
-    { "id": "opt_3", "title": "...", "description": "...", "isCorrect": false, "explanation": "..." },
-    { "id": "opt_4", "title": "...", "description": "...", "isCorrect": false, "explanation": "..." }
-  ],
-  "pseudoKeywords": ["keyword1", "keyword2", "keyword3", "keyword4", "keyword5"],
-  "pseudoHint": "1-sentence pseudocode hint.",
-  "pythonSolution": "def solve(...):\n    ...",
-  "leetCodeSlug": "problem-slug"
-}
-```
-
----
-
-## 5. Judge Rubric & Retry Loop
-The Judge (`src/judge.js`) performs two checks:
-1. **Deterministic Schema Check**:
-   - All required fields present and non-empty
-   - `options` has **exactly 4** items
-   - **Exactly 1** option has `isCorrect: true`
-   - `leetCodeSlug` is not already in `reels.json`
-   - Zero emojis anywhere in the JSON
-2. **LLM-as-a-Judge (`ministral-3:3b`)**:
-   - Verifies the optimal approach, Big-O complexity, and `pythonSolution` are algorithmically sound.
-   - Returns `{ "approved": true|false, "score": 0-100, "critique": "..." }`.
-   - If `approved === false` or `score < 80`, the pipeline feeds `critique` back into `ministral-3:3b` and retries (up to 3 attempts).
+- `npm run scrape` — Scrape a random unseen LeetCode problem
+- `npm run pipeline` — Run full Planner/Generator -> Judge/Critic -> Retry loop
+- `node src/pipeline.js --apply` — Append approved reel into `reels.json`
+- `node src/pipeline.js --apply --submit` — Append locally AND submit to backend `/api/reels`

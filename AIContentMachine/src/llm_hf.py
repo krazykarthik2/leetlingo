@@ -1,6 +1,24 @@
 import json
 import os
+import re
 import sys
+
+
+def extract_json_object(raw: str) -> str:
+    if "</think>" in raw:
+        raw = raw.split("</think>", 1)[1]
+    raw = re.sub(r"```(?:json)?\s*", "", raw)
+    raw = raw.replace("```", "").strip()
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start == -1 or end == -1 or end <= start:
+        raise ValueError(f"No JSON object found in model output: {raw[:240]}")
+    candidate = raw[start : end + 1]
+    # Remove trailing commas before closing braces/brackets if the small model emitted any
+    candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
+    json.loads(candidate)
+    return candidate
+
 
 def main():
     payload = json.loads(sys.stdin.read())
@@ -8,6 +26,7 @@ def main():
     system_prompt = payload.get("systemPrompt", "")
     repo_id = payload.get("repoId") or os.environ.get("HF_GGUF_REPO", "Qwen/Qwen3-4B-GGUF")
     filename = payload.get("filename") or os.environ.get("HF_GGUF_FILE", "*Q4_K_M.gguf")
+    temperature = float(payload.get("temperature", 0.28))
 
     from llama_cpp import Llama
 
@@ -15,7 +34,7 @@ def main():
         llm = Llama.from_pretrained(
             repo_id=repo_id,
             filename=filename,
-            n_ctx=4096,
+            n_ctx=8192,
             verbose=False,
             local_files_only=True,
         )
@@ -23,7 +42,7 @@ def main():
         llm = Llama.from_pretrained(
             repo_id=repo_id,
             filename=filename,
-            n_ctx=4096,
+            n_ctx=8192,
             verbose=False,
         )
 
@@ -34,8 +53,8 @@ def main():
 
     res = llm.create_chat_completion(
         messages=messages,
-        temperature=0.3,
-        max_tokens=2048,
+        temperature=temperature,
+        max_tokens=3072,
         stream=True,
     )
     chunks = []
@@ -47,15 +66,9 @@ def main():
             chunks.append(delta)
     sys.stderr.write("\n")
     raw = "".join(chunks)
-    if "</think>" in raw:
-        raw = raw.split("</think>", 1)[1]
 
-    start = raw.find("{")
-    end = raw.rfind("}")
-    if start == -1 or end == -1 or end <= start:
-        raise ValueError(f"No JSON object found in model output: {raw[:200]}")
+    print(extract_json_object(raw))
 
-    print(raw[start : end + 1])
 
 if __name__ == "__main__":
     main()

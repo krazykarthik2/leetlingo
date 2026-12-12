@@ -16,6 +16,8 @@ const reelSchema = new mongoose.Schema(
     pseudoHint: { type: String, default: '' },
     pythonSolution: { type: String, default: '' },
     leetCodeSlug: { type: String, required: true, unique: true, index: true },
+    problemVisual: { type: mongoose.Schema.Types.Mixed, default: null },
+    solutionVisual: { type: mongoose.Schema.Types.Mixed, default: null },
   },
   { timestamps: true }
 );

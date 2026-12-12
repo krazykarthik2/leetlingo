@@ -19,8 +19,11 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
@@ -35,6 +38,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -61,6 +65,7 @@ import com.leetlingo.app.ui.components.DuoCelebrationStage
 import com.leetlingo.app.ui.components.DuoNinjaMascot
 import com.leetlingo.app.ui.components.DuoOptionCard
 import com.leetlingo.app.ui.components.DuoTactileSurface
+import com.leetlingo.app.ui.components.InteractiveVisualBlockStage
 import com.leetlingo.app.ui.components.MicroReelCard
 import com.leetlingo.app.ui.components.duoPushTransition
 import com.leetlingo.app.ui.theme.*
@@ -70,6 +75,7 @@ enum class SolveLevel {
     REEL_CARD,
     L1_APPROACH,
     L2_PSEUDO,
+    L2_VISUAL_EXPLAIN,
     L2_WIN_PYTHON
 }
 
@@ -201,7 +207,11 @@ fun ReelFeedScreen(
 
     BackHandler(enabled = activeSolveProblem != null) {
         when (currentLevel) {
-            SolveLevel.L2_WIN_PYTHON -> currentLevel = SolveLevel.L2_PSEUDO
+            SolveLevel.L2_WIN_PYTHON -> {
+                val hasVis = activeSolveProblem?.solutionVisual?.steps?.isNotEmpty() == true
+                currentLevel = if (hasVis) SolveLevel.L2_VISUAL_EXPLAIN else SolveLevel.L2_PSEUDO
+            }
+            SolveLevel.L2_VISUAL_EXPLAIN -> currentLevel = SolveLevel.L2_PSEUDO
             SolveLevel.L2_PSEUDO -> currentLevel = SolveLevel.L1_APPROACH
             else -> activeSolveProblem = null
         }
@@ -331,7 +341,7 @@ fun ReelFeedScreen(
                         VerticalPager(
                             state = pagerState,
                             beyondViewportPageCount = 2, // Preload next 2 reels
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize().clipToBounds()
                         ) { page ->
                             when (val item = feedItems[page]) {
                                 is FeedItem.Problem -> {
@@ -421,9 +431,14 @@ fun ReelFeedScreen(
                                             val lower = userPseudoInput.lowercase()
                                             val matches = solvingProblem.pseudoKeywords.count { lower.contains(it) }
                                             if (matches >= 2) {
-                                                feedbackMessage = "Correct logic! You unlocked the clean code."
                                                 DuoFeedback.playCorrect(context, view)
-                                                currentLevel = SolveLevel.L2_WIN_PYTHON
+                                                val hasVisual = solvingProblem.solutionVisual?.steps?.isNotEmpty() == true
+                                                feedbackMessage = if (hasVisual) {
+                                                    "Correct logic! Watch how the algorithm runs."
+                                                } else {
+                                                    "Correct logic! You unlocked the clean code."
+                                                }
+                                                currentLevel = if (hasVisual) SolveLevel.L2_VISUAL_EXPLAIN else SolveLevel.L2_WIN_PYTHON
                                             } else {
                                                 DuoFeedback.playWrong(context, view)
                                                 feedbackMessage = "Needs work. Hint: ${solvingProblem.pseudoHint}"
@@ -431,6 +446,24 @@ fun ReelFeedScreen(
                                         },
                                         onClose = { activeSolveProblem = null }
                                     )
+                                }
+
+                                SolveLevel.L2_VISUAL_EXPLAIN -> {
+                                    val solVis = solvingProblem.solutionVisual
+                                    if (solVis == null || solVis.steps.isEmpty()) {
+                                        LaunchedEffect(solvingProblem.id) {
+                                            currentLevel = SolveLevel.L2_WIN_PYTHON
+                                        }
+                                    } else {
+                                        L2VisualExplainViewDuo(
+                                            problem = solvingProblem,
+                                            visualSpec = solVis,
+                                            onProceedToCode = {
+                                                currentLevel = SolveLevel.L2_WIN_PYTHON
+                                            },
+                                            onClose = { activeSolveProblem = null }
+                                        )
+                                    }
                                 }
 
                                 SolveLevel.L2_WIN_PYTHON -> {
@@ -795,6 +828,7 @@ fun ReelItemFluid(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .clipToBounds()
             .pointerInput(problem.id) {
                 detectHorizontalDragGestures(
                     onDragStart = {
@@ -820,15 +854,22 @@ fun ReelItemFluid(
                 )
             }
     ) {
-        // Base Content (Card stays stationary horizontally, gently bobs if lingering)
+        val hasProblemVisual = problem.problemVisual != null && problem.problemVisual.steps.isNotEmpty()
+        // Base Content: flexible scrollable body + pinned footer guarantees zero overflow onto adjacent reels
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { translationY = if (isLingering) lingerOffsetY else 0f }
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(if (hasProblemVisual) 10.dp else 14.dp)
+            ) {
                 // Stage 1 & 2: Kid Mascot + Statement Reveal
                 AnimatedVisibility(
                     visible = revealStage >= 1,
@@ -840,64 +881,83 @@ fun ReelItemFluid(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Stage 3: Problem Title & Input/Output Box
+                // Stage 3: Problem Title & Input/Output Box + Optional Building-Block Visual
                 AnimatedVisibility(
                     visible = revealStage >= 3,
                     enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { 18 }
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(theme.cardBackground)
-                            .border(2.dp, theme.border, RoundedCornerShape(20.dp))
-                            .padding(18.dp)
-                    ) {
-                        Column {
-                            Text(
-                                problem.title,
-                                color = theme.textPrimary,
-                                style = HelveticaTitle
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(theme.cardBackground)
+                                .border(2.dp, theme.border, RoundedCornerShape(20.dp))
+                                .padding(if (hasProblemVisual) 14.dp else 18.dp)
+                        ) {
+                            Column {
+                                Text(
+                                    problem.title,
+                                    color = theme.textPrimary,
+                                    style = HelveticaTitle
+                                )
+                                Spacer(modifier = Modifier.height(if (hasProblemVisual) 8.dp else 10.dp))
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(theme.surfaceHighlight)
-                                    .border(1.dp, theme.border, RoundedCornerShape(12.dp))
-                                    .padding(12.dp)
-                            ) {
-                                Column {
-                                    Text("Input", color = theme.textMuted, style = HelveticaSmall)
-                                    Text(problem.inputSample, color = theme.textPrimary, fontFamily = FontFamily.Monospace, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text("Target Output", color = theme.textMuted, style = HelveticaSmall)
-                                    Text(problem.outputSample, color = theme.reelAccent, fontFamily = FontFamily.Monospace, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(theme.surfaceHighlight)
+                                        .border(1.dp, theme.border, RoundedCornerShape(12.dp))
+                                        .padding(if (hasProblemVisual) 10.dp else 12.dp)
+                                ) {
+                                    Column {
+                                        Text("Input", color = theme.textMuted, style = HelveticaSmall)
+                                        Text(
+                                            problem.inputSample,
+                                            color = theme.textPrimary,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text("Target Output", color = theme.textMuted, style = HelveticaSmall)
+                                        Text(
+                                            problem.outputSample,
+                                            color = theme.reelAccent,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    }
                                 }
                             }
+                        }
+
+                        problem.problemVisual?.takeIf { it.steps.isNotEmpty() }?.let { visSpec ->
+                            InteractiveVisualBlockStage(
+                                spec = visSpec,
+                                accentColor = theme.reelAccent,
+                                compact = true
+                            )
                         }
                     }
                 }
             }
 
-            // Stage 4: Constraints/Hint & Animated Waving Hand "I know" 3D Button
+            // Stage 4: Constraints/Hint & Animated Waving Hand "I know" 3D Button (pinned at bottom)
             AnimatedVisibility(
                 visible = revealStage >= 4,
                 enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { 18 }
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Share button (nodes icon, no like button)
                     val shareContext = LocalContext.current
                     val shareView = LocalView.current
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -917,13 +977,13 @@ fun ReelItemFluid(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Share,
                                     contentDescription = "Share Reel",
                                     tint = theme.textPrimary,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
@@ -933,7 +993,7 @@ fun ReelItemFluid(
                         "Scroll up for next reel  •  Swipe right if too hard",
                         color = theme.textSecondary,
                         style = HelveticaSmall,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
 
                     // Chunky 3D "I know" CTA with press physics & animated waving hand icon
@@ -1392,6 +1452,135 @@ fun L2PseudoViewDuo(
                 playTapFeedback = false,
                 onClick = onVerify
             )
+        }
+    }
+}
+
+@Composable
+fun L2VisualExplainViewDuo(
+    problem: ReelProblem,
+    visualSpec: com.leetlingo.app.data.model.ReelVisualSpec,
+    onProceedToCode: () -> Unit,
+    onClose: () -> Unit
+) {
+    val theme = getAppThemeColors()
+    val context = LocalContext.current
+    val view = LocalView.current
+    var demoComplete by remember(problem.id) { mutableStateOf(visualSpec.steps.size <= 1) }
+    var currentCaption by remember(problem.id) {
+        mutableStateOf(visualSpec.steps.firstOrNull()?.caption ?: problem.statement)
+    }
+
+    val progress by animateFloatAsState(
+        targetValue = if (demoComplete) 0.96f else 0.91f,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "visualExplainProgress"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DuoTactileSurface(
+                    accessibilityLabel = "Close",
+                    onClick = {
+                        DuoFeedback.playTap(context, view)
+                        onClose()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Close",
+                        tint = theme.textMuted,
+                        modifier = Modifier.size(28.dp).padding(2.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.weight(1f).height(12.dp).clip(RoundedCornerShape(6.dp)),
+                    color = if (demoComplete) theme.ascendAccent else theme.reelAccent,
+                    trackColor = theme.border
+                )
+            }
+
+            DuoNinjaMascot(
+                mood = if (demoComplete) "CELEBRATE" else "CODEFLOW",
+                dialogText = currentCaption
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center
+            ) {
+                InteractiveVisualBlockStage(
+                    spec = visualSpec,
+                    accentColor = if (demoComplete) theme.ascendAccent else theme.reelAccent,
+                    compact = false,
+                    onStepChanged = { _, step ->
+                        currentCaption = step.caption
+                    },
+                    onDemoCompleted = {
+                        demoComplete = true
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Skip (with forward icon) until demo finishes -> replaced cleanly by See Code (with </> icon)
+        AnimatedContent(
+            targetState = demoComplete,
+            transitionSpec = {
+                (fadeIn(tween(220)) + scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.7f))) togetherWith
+                    fadeOut(tween(150))
+            },
+            label = "skipToSeeCodeButton"
+        ) { finished ->
+            if (!finished) {
+                Duo3DButton(
+                    text = "Skip",
+                    buttonColor = theme.reelAccent,
+                    shadowColor = theme.reelAccentDark,
+                    textColor = theme.onAccentText,
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Filled.FastForward,
+                            contentDescription = "Skip visualization",
+                            tint = theme.onAccentText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    onClick = onProceedToCode
+                )
+            } else {
+                Duo3DButton(
+                    text = "See Code",
+                    buttonColor = theme.ascendAccent,
+                    shadowColor = theme.ascendAccentDark,
+                    textColor = theme.onAccentText,
+                    leadingContent = {
+                        Icon(
+                            imageVector = Icons.Filled.Code,
+                            contentDescription = "See Code",
+                            tint = theme.onAccentText,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    },
+                    onClick = onProceedToCode
+                )
+            }
         }
     }
 }

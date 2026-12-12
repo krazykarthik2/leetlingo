@@ -1,5 +1,34 @@
 package com.leetlingo.app.data.model
 
+enum class VisualBlockType {
+    ARRAY_POINTERS,
+    STACK_QUEUE,
+    DP_GRID,
+    TREE_GRAPH
+}
+
+data class VisualStep(
+    val caption: String,
+    val badge: String? = null,
+    val array: List<String> = emptyList(),
+    val leftIdx: Int = 0,
+    val rightIdx: Int = 0,
+    val midIdx: Int? = null,
+    val nodes: List<String> = emptyList(),
+    val activeIndices: Set<Int> = emptySet(),
+    val stackItems: List<String> = emptyList(),
+    val stackLabel: String = "Stack",
+    val dpValues: List<String> = emptyList(),
+    val activeIndex: Int = 0
+)
+
+data class ReelVisualSpec(
+    val title: String,
+    val blockType: VisualBlockType,
+    val interactivePrompt: String = "",
+    val steps: List<VisualStep> = emptyList()
+)
+
 data class Option(
     val id: String,
     val title: String,
@@ -22,7 +51,9 @@ data class ReelProblem(
     val pseudoKeywords: List<String>,
     val pseudoHint: String,
     val pythonSolution: String,
-    val leetCodeSlug: String
+    val leetCodeSlug: String,
+    val problemVisual: ReelVisualSpec? = null,
+    val solutionVisual: ReelVisualSpec? = null
 )
 
 data class Concept(

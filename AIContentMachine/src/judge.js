@@ -1,6 +1,120 @@
 import { generateJsonWithLlm } from './llm.js';
 
 const EMOJI_REGEX = /\p{Extended_Pictographic}/u;
+const VALID_BLOCK_TYPES = new Set(['ARRAY_POINTERS', 'STACK_QUEUE', 'DP_GRID', 'TREE_GRAPH']);
+
+function validateVisualSpec(spec, kind, errors) {
+  if (spec === null || spec === undefined) return;
+  if (typeof spec !== 'object' || Array.isArray(spec)) {
+    errors.push(`${kind} must be an object or null`);
+    return;
+  }
+
+  const isProblem = kind === 'problemVisual';
+  const maxSteps = isProblem ? 3 : 6;
+  const minSteps = isProblem ? 1 : 2;
+  const maxCaptionLen = isProblem ? 95 : 125;
+
+  if (!spec.title || typeof spec.title !== 'string') {
+    errors.push(`${kind}.title must be a non-empty string`);
+  }
+  if (!VALID_BLOCK_TYPES.has(spec.blockType)) {
+    errors.push(`${kind}.blockType must be one of ${Array.from(VALID_BLOCK_TYPES).join(', ')}`);
+  }
+  if (!Array.isArray(spec.steps) || spec.steps.length < minSteps || spec.steps.length > maxSteps) {
+    errors.push(`${kind}.steps must have ${minSteps}..${maxSteps} steps`);
+    return;
+  }
+
+  const stateFingerprints = new Set();
+
+  spec.steps.forEach((step, idx) => {
+    if (!step || typeof step !== 'object') {
+      errors.push(`${kind}.steps[${idx}] must be an object`);
+      return;
+    }
+    if (!step.caption || typeof step.caption !== 'string' || !step.caption.trim()) {
+      errors.push(`${kind}.steps[${idx}].caption is required`);
+    } else if (step.caption.length > maxCaptionLen) {
+      errors.push(`${kind}.steps[${idx}].caption exceeds ${maxCaptionLen} chars (risks mobile overflow)`);
+    }
+
+    const arr = Array.isArray(step.array) ? step.array : [];
+    const nodes = Array.isArray(step.nodes) ? step.nodes : [];
+    const stackItems = Array.isArray(step.stackItems) ? step.stackItems : [];
+    const dpValues = Array.isArray(step.dpValues) ? step.dpValues : [];
+    const activeIndices = Array.isArray(step.activeIndices) ? step.activeIndices : [];
+
+    if (arr.length > 7) errors.push(`${kind}.steps[${idx}].array max 7 items (found ${arr.length})`);
+    if (nodes.length > 6) errors.push(`${kind}.steps[${idx}].nodes max 6 items (found ${nodes.length})`);
+    if (stackItems.length > 6) errors.push(`${kind}.steps[${idx}].stackItems max 6 items (found ${stackItems.length})`);
+    if (dpValues.length > 7) errors.push(`${kind}.steps[${idx}].dpValues max 7 items (found ${dpValues.length})`);
+
+    if (spec.blockType === 'ARRAY_POINTERS') {
+      if (arr.length < 2) {
+        errors.push(`${kind}.steps[${idx}] ARRAY_POINTERS requires array with >= 2 elements`);
+      } else {
+        const l = Number(step.leftIdx ?? 0);
+        const r = Number(step.rightIdx ?? arr.length - 1);
+        if (!Number.isInteger(l) || l < 0 || l >= arr.length) {
+          errors.push(`${kind}.steps[${idx}].leftIdx (${l}) out of bounds 0..${arr.length - 1}`);
+        }
+        if (!Number.isInteger(r) || r < 0 || r >= arr.length) {
+          errors.push(`${kind}.steps[${idx}].rightIdx (${r}) out of bounds 0..${arr.length - 1}`);
+        }
+        if (step.midIdx !== null && step.midIdx !== undefined) {
+          const m = Number(step.midIdx);
+          if (!Number.isInteger(m) || m < 0 || m >= arr.length) {
+            errors.push(`${kind}.steps[${idx}].midIdx (${m}) out of bounds 0..${arr.length - 1}`);
+          }
+        }
+      }
+    } else if (spec.blockType === 'TREE_GRAPH') {
+      if (nodes.length < 2) {
+        errors.push(`${kind}.steps[${idx}] TREE_GRAPH requires nodes with >= 2 labels`);
+      } else {
+        for (const a of activeIndices) {
+          if (!Number.isInteger(a) || a < 0 || a >= nodes.length) {
+            errors.push(`${kind}.steps[${idx}].activeIndices (${a}) out of bounds 0..${nodes.length - 1}`);
+          }
+        }
+      }
+    } else if (spec.blockType === 'DP_GRID') {
+      if (dpValues.length < 2) {
+        errors.push(`${kind}.steps[${idx}] DP_GRID requires dpValues with >= 2 cells`);
+      } else {
+        const ai = Number(step.activeIndex ?? 0);
+        if (!Number.isInteger(ai) || ai < 0 || ai >= dpValues.length) {
+          errors.push(`${kind}.steps[${idx}].activeIndex (${ai}) out of bounds 0..${dpValues.length - 1}`);
+        }
+      }
+    } else if (spec.blockType === 'STACK_QUEUE') {
+      if (!Array.isArray(step.stackItems)) {
+        errors.push(`${kind}.steps[${idx}] STACK_QUEUE requires stackItems array`);
+      }
+    }
+
+    stateFingerprints.add(
+      JSON.stringify({
+        arr,
+        l: step.leftIdx ?? null,
+        r: step.rightIdx ?? null,
+        m: step.midIdx ?? null,
+        nodes,
+        act: activeIndices,
+        stk: stackItems,
+        dp: dpValues,
+        ai: step.activeIndex ?? null,
+      })
+    );
+  });
+
+  if (spec.steps.length >= 2 && stateFingerprints.size < 2) {
+    errors.push(
+      `${kind} has ${spec.steps.length} steps but visual state never changes across steps; animate pointers/stack/dp/nodes.`
+    );
+  }
+}
 
 export function validateReelSchema(reel, existingSlugs = new Set()) {
   const errors = [];
@@ -25,6 +139,16 @@ export function validateReelSchema(reel, existingSlugs = new Set()) {
     }
   }
 
+  if (typeof reel.statement === 'string' && reel.statement.length > 240) {
+    errors.push(`statement too long (${reel.statement.length} chars, max 240 so reel card fits cleanly)`);
+  }
+  if (typeof reel.inputSample === 'string' && reel.inputSample.length > 80) {
+    errors.push(`inputSample too long (${reel.inputSample.length} chars, max 80)`);
+  }
+  if (typeof reel.outputSample === 'string' && reel.outputSample.length > 45) {
+    errors.push(`outputSample too long (${reel.outputSample.length} chars, max 45)`);
+  }
+
   if (existingSlugs.has(reel.leetCodeSlug)) {
     errors.push(`Duplicate leetCodeSlug: ${reel.leetCodeSlug}`);
   }
@@ -47,6 +171,18 @@ export function validateReelSchema(reel, existingSlugs = new Set()) {
     errors.push('pseudoKeywords must be an array of at least 3 keywords');
   }
 
+  if (typeof reel.pythonSolution === 'string') {
+    if (!reel.pythonSolution.includes('def ')) {
+      errors.push('pythonSolution must contain a valid Python def signature');
+    }
+    if (/\bTODO\b|\bpass\s*$|\.\.\./m.test(reel.pythonSolution)) {
+      errors.push('pythonSolution contains placeholder code (TODO/pass/...)');
+    }
+  }
+
+  validateVisualSpec(reel.problemVisual, 'problemVisual', errors);
+  validateVisualSpec(reel.solutionVisual, 'solutionVisual', errors);
+
   if (EMOJI_REGEX.test(JSON.stringify(reel))) {
     errors.push('Output contains emojis, which are forbidden');
   }
@@ -54,28 +190,42 @@ export function validateReelSchema(reel, existingSlugs = new Set()) {
   return errors;
 }
 
-export async function judgeReelWithLlm(reel, existingSlugs = new Set()) {
+export async function judgeReelWithLlm(reel, existingSlugs = new Set(), route = {}) {
+  const minScore = Number(route.minScore || 80);
   const schemaErrors = validateReelSchema(reel, existingSlugs);
   if (schemaErrors.length > 0) {
     return {
       approved: false,
       score: 0,
-      critique: `Schema validation failed: ${schemaErrors.join('; ')}`,
+      critique: `Schema/viewport validation failed: ${schemaErrors.join('; ')}`,
     };
   }
 
   const systemPrompt =
-    'You are a strict Algorithms & Data Structures technical judge. Return JSON only: { "approved": boolean, "score": number, "critique": string }.';
+    'You are a strict Algorithms, Python, and Interactive Visualization technical judge. Return JSON only: { "approved": boolean, "score": number, "critique": string }.';
 
-  const prompt = `Evaluate this LeetLingo reel JSON for algorithmic accuracy, Big-O correctness, and Python solution validity.
-Approve (approved: true, score >= 80) only if the optimal option is truly optimal, distractors are plausible, and pythonSolution is valid Python 3.
+  const prompt = `Evaluate this LeetLingo reel JSON on 3 criteria:
+1. Algorithmic Accuracy & Big-O: Is the single isCorrect option optimal and accurate? Are distractors plausible? Is pythonSolution clean valid Python 3?
+2. Visual Interactivity Decision (problemVisual & solutionVisual):
+   - Our app renders 4 interactive building blocks: ARRAY_POINTERS, STACK_QUEUE, DP_GRID, TREE_GRAPH.
+   - If the problem involves pointers, sliding windows, binary search, stacks/queues/heaps, DP, trees, or graphs, did the agent craft accurate, genuinely interactive multi-step building blocks for solutionVisual (and problemVisual if helpful)?
+   - Are step indices, values, and captions 100% faithful to the algorithm trace?
+3. Mobile Fit: No bloated text or oversized arrays/nodes.
+
+Approve (approved: true, score >= ${minScore}) ONLY if algorithmic logic, Python code, AND interactive visual trace (when present) are completely accurate and pedagogical. If a visualizable problem needlessly omitted solutionVisual (left it null), deduct 15-25 points and explain which building block to construct.
 
 Reel JSON:
 ${JSON.stringify(reel, null, 2)}`;
 
-  let verdict = await generateJsonWithLlm(prompt, systemPrompt);
+  const modelConfig = {
+    repoId: route.judgeRepo,
+    filename: route.judgeFile,
+    temperature: 0.15,
+  };
+
+  let verdict = await generateJsonWithLlm(prompt, systemPrompt, modelConfig);
   if (verdict.approved === undefined && verdict.score === undefined) {
-    verdict = await generateJsonWithLlm(prompt, systemPrompt);
+    verdict = await generateJsonWithLlm(prompt, systemPrompt, modelConfig);
   }
   if (verdict.approved === undefined && verdict.score === undefined) {
     return {
@@ -85,7 +235,7 @@ ${JSON.stringify(reel, null, 2)}`;
     };
   }
   return {
-    approved: Boolean(verdict.approved) && Number(verdict.score || 0) >= 80,
+    approved: Boolean(verdict.approved) && Number(verdict.score || 0) >= minScore,
     score: Number(verdict.score || 0),
     critique: String(verdict.critique || ''),
   };
